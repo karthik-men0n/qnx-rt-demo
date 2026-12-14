@@ -55,10 +55,10 @@ import Scope, { Chain } from "./Scope";
 import { builds, windStation, sendPath, playback } from "./experiment";
 const symbols = { Timer, Sensor: Radio, Server, Logger: ScrollText };
 const colors = {
-  Timer: "#7660d9",
-  Sensor: "#078e88",
-  Server: "#326ed5",
-  Logger: "#bb6a19",
+  Timer: "#4e2ecf",
+  Sensor: "#0b7a5c",
+  Server: "#1d4ed8",
+  Logger: "#c84b1c",
 };
 const pct = (v) => (v * 100).toFixed(1) + "%";
 function download(content, name) {
@@ -80,19 +80,15 @@ function Task({ id, data: d }) {
       {Object.values(Position).map((p) => (
         <Handle key={p} position={p} id={p} type="source" />
       ))}
+      <div className="task-head">
+        <span className="task-kind">
+          <Icon />
+          {d.kind}
+        </span>
+        <span className="node-id">{id}</span>
+      </div>
       <div className="task-body">
-        <div className="top">
-          <span className="glyph">
-            <Icon size={18} />
-          </span>
-          <div>
-            <div className="task-meta">
-              <small>{d.kind}</small>
-              <span className="node-id">{id}</span>
-            </div>
-            <b title={d.name}>{d.name}</b>
-          </div>
-        </div>
+        <b title={d.name}>{d.name}</b>
       </div>
       <div className="facts">
         <span>{d.period} ms</span>
@@ -113,7 +109,7 @@ function Inspector({ g, a, selected, update, drop, fix, mode, path, repair }) {
       <section>
         <div className="title">
           <Activity />
-          Analysis
+          A · Analysis
           <span className={"badge " + (culprit ? "warn" : "good")}>
             {culprit ? "Review" : "Acyclic"}
           </span>
@@ -160,7 +156,7 @@ function Inspector({ g, a, selected, update, drop, fix, mode, path, repair }) {
             style={{
               width: pct(Math.min(a.u, 1)),
               background:
-                a.u > 1 ? "#ca4328" : a.u > a.bound ? "#d98a16" : undefined,
+                a.u > 1 ? "#c43118" : a.u > a.bound ? "#c47600" : undefined,
             }}
           />
           <i style={{ left: pct(a.bound) }} title={"RM bound " + pct(a.bound)} />
@@ -187,7 +183,7 @@ function Inspector({ g, a, selected, update, drop, fix, mode, path, repair }) {
       <section>
         <div className="title">
           <Settings2 />
-          {node ? "Node properties" : edge ? "Connection" : "Inspector"}
+          {node ? "B · Node properties" : edge ? "B · Connection" : "B · Inspector"}
           {(edge || node) && (
             <button
               className="icon"
@@ -292,8 +288,10 @@ function Schedule({ g, measurement, upload }) {
       <div className="page-inner">
         <div className="heading">
           <div>
-            <small>HOST SIMULATION · SINGLE CORE</small>
-            <h2>Fixed-priority schedule</h2>
+            <small>02 / HOST SIMULATION · SINGLE CORE</small>
+            <h2>
+              Fixed-priority <em>schedule</em>
+            </h2>
           </div>
           <button onClick={upload}>
             <Upload />
@@ -329,56 +327,60 @@ function Schedule({ g, measurement, upload }) {
                 </span>
               ))}
               <span>
-                <i style={{ background: "#da402d" }} />
+                <i style={{ background: "#c43118" }} />
                 Missed deadline
               </span>
             </div>
           </div>
-          <div className="lane">
-            <b>Time (ms)</b>
-            <div className="ticks">
-              {Array.from({ length: 9 }, (_, i) => (
-                <span
-                  key={i}
-                  style={{
-                    left: (100 * i) / 8 + "%",
-                    transform:
-                      i === 0
-                        ? "none"
-                        : i === 8
-                          ? "translateX(-100%)"
-                          : "translateX(-50%)",
-                  }}
-                >
-                  {+((sim.end * i) / 8).toFixed(2)}
-                </span>
-              ))}
-            </div>
-          </div>
-          {g.nodes.map(({ id, data: d }) => (
-            <div className="lane" key={id}>
-              <b>{d.name}</b>
-              <div className="track">
-                {sim.segments
-                  .filter((x) => x.j.id === id)
-                  .map((z) => (
-                    <i
-                      key={z.from}
-                      title={z.from + "–" + z.to + " ms · due " + z.j.due + " ms"}
-                      style={{
-                        left: (100 * z.from) / sim.end + "%",
-                        width: (100 * (z.to - z.from)) / sim.end + "%",
-                        background: z.j.miss ? "#da402d" : colors[d.kind],
-                      }}
-                    />
-                  ))}
+          <div className="chart-body">
+            <div className="lane">
+              <b>Time (ms)</b>
+              <div className="ticks">
+                {Array.from({ length: 9 }, (_, i) => (
+                  <span
+                    key={i}
+                    style={{
+                      left: (100 * i) / 8 + "%",
+                      transform:
+                        i === 0
+                          ? "none"
+                          : i === 8
+                            ? "translateX(-100%)"
+                            : "translateX(-50%)",
+                    }}
+                  >
+                    {+((sim.end * i) / 8).toFixed(2)}
+                  </span>
+                ))}
               </div>
             </div>
-          ))}
-          <p>
-            Coloured bars show CPU execution. Red marks jobs that missed a
-            deadline. Hover over a bar for its interval.
-          </p>
+            {g.nodes.map(({ id, data: d }) => (
+              <div className="lane" key={id}>
+                <b>{d.name}</b>
+                <div className="track">
+                  {sim.segments
+                    .filter((x) => x.j.id === id)
+                    .map((z) => (
+                      <i
+                        key={z.from}
+                        title={
+                          z.from + "–" + z.to + " ms · due " + z.j.due + " ms"
+                        }
+                        style={{
+                          left: (100 * z.from) / sim.end + "%",
+                          width: (100 * (z.to - z.from)) / sim.end + "%",
+                          background: z.j.miss ? "#c43118" : colors[d.kind],
+                        }}
+                      />
+                    ))}
+                </div>
+              </div>
+            ))}
+            <p>
+              Coloured bars show CPU execution. Red marks jobs that missed a
+              deadline. Hover over a bar for its interval.
+            </p>
+          </div>
         </div>
         <h3>Model vs. QNX guest</h3>
         <p>
@@ -460,7 +462,9 @@ function Code({ files, back }) {
     return (
       <div className="page">
         <div className="page-inner">
-          <h2>Export paused</h2>
+          <h2>
+            Export <em>paused</em>
+          </h2>
           <p>
             Resolve the synchronous send cycle or invalid fields in the canvas
             first.
@@ -497,7 +501,7 @@ function Code({ files, back }) {
           </button>
         ))}
       </nav>
-      <div className="source">
+      <main className="source">
         <div className="heading">
           <b>{name}</b>
           <div className="source-actions">
@@ -523,7 +527,7 @@ function Code({ files, back }) {
             ),
           }}
         />
-      </div>
+      </main>
     </div>
   );
 }
@@ -700,28 +704,28 @@ function Studio() {
       bad = a.loop.includes(e),
       color = active
         ? frame.reply || pulse
-          ? "#078e88"
-          : "#c07700"
+          ? "#0b7a5c"
+          : "#c47600"
         : bad && playing
-          ? "#d14c38"
+          ? "#c43118"
           : selected === e.id || trace
-            ? "#5546db"
+            ? "#4322a8"
             : bad
-              ? "#c75735"
+              ? "#a6260d"
               : pulse
-                ? "#078e88"
-                : "#637493";
+                ? "#0b7a5c"
+                : "#121210";
     return {
       ...e,
       className: active ? (frame.reply ? "fly return" : "fly") : "",
       sourceHandle: sides[0],
       targetHandle: sides[1],
       type: diag ? "default" : "smoothstep",
-      pathOptions: { borderRadius: 14 },
+      pathOptions: { borderRadius: 0 },
       style: {
         stroke: color,
-        strokeWidth: selected === e.id || trace || (bad && playing) ? 3 : 2,
-        strokeDasharray: pulse ? "5 5" : undefined,
+        strokeWidth: selected === e.id || trace || (bad && playing) ? 2.8 : 1.8,
+        strokeDasharray: pulse ? "6 4" : undefined,
       },
       markerStart:
         active && frame.reply
@@ -739,9 +743,9 @@ function Studio() {
           : { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
       label: active && frame.reply ? "Reply" : pulse ? "Pulse" : "Send",
       labelBgPadding: [7, 4],
-      labelBgBorderRadius: 6,
-      labelBgStyle: { fill: "#fff", stroke: "#dde1eb" },
-      labelStyle: { fill: color, fontSize: 11, fontWeight: 600 },
+      labelBgBorderRadius: 0,
+      labelBgStyle: { fill: "#fffdf9", stroke: "#121210", strokeWidth: 1.25 },
+      labelStyle: { fill: color, fontSize: 10.5, fontWeight: 700 },
       interactionWidth: 25,
     };
   });
@@ -775,18 +779,18 @@ function Studio() {
       <header>
         <div className="brand">
           <span className="brand-mark">
-            <Workflow size={17} />
+            <Workflow size={16} />
           </span>
           Synapse
           <span className="brand-tag">QNX 8.0</span>
         </div>
         <div className="tabs">
           {[
-            [Workflow, "Canvas"],
-            [ChartGantt, "Schedule"],
-            [Activity, "Scope"],
-            [Braces, "Code"],
-          ].map(([Icon, t]) => (
+            [Workflow, "Canvas", "01"],
+            [ChartGantt, "Schedule", "02"],
+            [Activity, "Scope", "03"],
+            [Braces, "Code", "04"],
+          ].map(([Icon, t, idx]) => (
             <button
               key={t}
               className={tab === t ? "active" : ""}
@@ -796,6 +800,7 @@ function Studio() {
                 show(false);
               }}
             >
+              <span className="tab-idx">{idx}</span>
               <Icon />
               {t}
               {t === "Canvas" && a.loop.length > 0 && (
@@ -809,7 +814,7 @@ function Studio() {
           onClick={exportZip}
         >
           <Download />
-          Export QNX
+          Export QNX ↗
         </button>
       </header>
       <div className="toolbar">
@@ -976,7 +981,7 @@ function Studio() {
                 show(false);
               }}
             >
-              <Background gap={20} size={1.15} color="#cad0dd" />
+              <Background gap={22} size={1.25} color="#c5bdae" />
               <Controls showInteractive={false} />
             </ReactFlow>
             <div className="hint">

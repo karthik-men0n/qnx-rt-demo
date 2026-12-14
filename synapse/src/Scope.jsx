@@ -26,10 +26,10 @@ const names = {
   pulse: "Pulse · 5 ms",
 };
 const tones = {
-  reference: "#54e3cc",
-  send: "#54e3cc",
-  pulse: "#c6adff",
-  custom: "#54e3cc",
+  reference: "#4af2c8",
+  send: "#4af2c8",
+  pulse: "#c49bff",
+  custom: "#4af2c8",
 };
 export function Chain({ g, path, repair, startPair }) {
   if (!path?.edges.length) return null;
@@ -101,15 +101,19 @@ function Plot({ series, model, threshold, deadline, id }) {
   return (
     <div className="screen">
       <div className="legend">
+        <span className="rec-badge">
+          <i />
+          TRACE
+        </span>
         {series.map((s) => (
           <span key={s.kind} style={{ color: tones[s.kind] }}>
             ● {s.title}
           </span>
         ))}
         {model != null && (
-          <span style={{ color: "#9fbbff" }}>┄ CPU peak {pretty(model)}</span>
+          <span style={{ color: "#7dd3fc" }}>┄ CPU peak {pretty(model)}</span>
         )}
-        <span style={{ color: "#ff9389" }}>
+        <span style={{ color: "#ff5e52" }}>
           ◆ {sampled ? "Above threshold" : "Logged miss"}
         </span>
       </div>
@@ -136,7 +140,7 @@ function Plot({ series, model, threshold, deadline, id }) {
               x2={W}
               y1={(H * i) / 4}
               y2={(H * i) / 4}
-              stroke="#1e2942"
+              stroke="#262925"
             />
           ))}
           {Array.from({ length: Math.ceil(count / 4) }, (_, i) => (
@@ -146,7 +150,7 @@ function Plot({ series, model, threshold, deadline, id }) {
               x2={x(i * 4)}
               y1={0}
               y2={H}
-              stroke="#172034"
+              stroke="#1c1e1b"
             />
           ))}
           {model != null && (
@@ -155,7 +159,7 @@ function Plot({ series, model, threshold, deadline, id }) {
               x2={W}
               y1={y(model)}
               y2={y(model)}
-              stroke="#9fbbff"
+              stroke="#7dd3fc"
               strokeDasharray="6 5"
               strokeWidth={2}
             />
@@ -165,7 +169,7 @@ function Plot({ series, model, threshold, deadline, id }) {
             x2={W}
             y1={y(threshold)}
             y2={y(threshold)}
-            stroke="#ffc87c"
+            stroke="#ffb84d"
             strokeDasharray="9 4"
             strokeWidth={1.6}
           />
@@ -214,7 +218,7 @@ function Plot({ series, model, threshold, deadline, id }) {
                 style={{
                   left: (100 * x(i)) / W + "%",
                   bottom: (100 * us) / 1000 / max + "%",
-                  background: late ? "#ff786f" : tones[s.kind],
+                  background: late ? "#ff5e52" : tones[s.kind],
                 }}
               />
             );
@@ -500,10 +504,12 @@ export default function Scope({ g, logs, choose, upload, repair }) {
         <div className="heading">
           <div>
             <small>
-              Response scope ·{" "}
+              03 / RESPONSE SCOPE ·{" "}
               {kind === "custom" ? "Current workflow" : "Wind station"}
             </small>
-            <h2>Where does the time go?</h2>
+            <h2>
+              Where does the <em>time</em> go?
+            </h2>
           </div>
           <div className="presets">
             {Object.keys(names).map((k) => (
