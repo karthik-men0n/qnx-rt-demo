@@ -2,3 +2,7 @@
 *.sh text eol=lf
 Makefile text eol=lf
 *.ps1 text eol=crlf
+
+# Generated QNX project must match exporter output byte-for-byte (LF)
+synapse/example-qnx/** text eol=lf
+synapse/src/runtime.h text eol=lf

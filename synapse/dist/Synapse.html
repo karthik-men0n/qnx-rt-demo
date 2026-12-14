@@ -46,12 +46,12 @@ set -eu
 cd "$(dirname "$0")"
 nodes="${r.join(" ")}"
 pids=""
-stop() {
+stop_nodes() {
   for p in $pids; do kill "$p" 2>/dev/null || :; done
   for p in $pids; do wait "$p" 2>/dev/null || :; done
   pids=""
 }
-trap 'stop' 0
+trap 'stop_nodes' 0
 trap 'exit 1' INT TERM
 rm -f results.csv
 epoch=$(./${r[0]} --epoch)
@@ -61,7 +61,7 @@ for n in $nodes; do
 done
 sleep ${Math.max(9,4+Math.ceil(u*3/1e3))}
 for p in $pids; do kill -0 "$p" || exit 1; done
-stop
+stop_nodes
 echo '# synapse ${l}' > results.tmp
 echo 'node,job,start_lag_us,response_us,miss,received_sends,received_pulses' >> results.tmp
 for n in $nodes; do
@@ -106,126 +106,126 @@ traffic may wait behind a running job. No server timeout is implemented.
 
 ${a.nodes.map(s=>"- "+s.id+" \xB7 "+s.data.kind+" \xB7 "+s.data.name.replace(/[^a-zA-Z0-9 _-]/g," ")).join(`
 `)}
-`,o}var pb=`/* SYNAPSE benchmark for a trusted, isolated QNX 8.0 guest.
- * One SCHED_FIFO thread services timer jobs, synchronous requests and pulses.
- * Each release does synthetic CPU work and sends one token along each edge.
- * A received token is acknowledged/counted, never recursively forwarded.
- */
-#ifndef __QNXNTO__
-#error Compile this project with the QNX SDP 8.0 toolchain
-#endif
-#include <sys/neutrino.h>
-#include <sys/dispatch.h>
-#include <sys/iomsg.h>
-#include <errno.h>
-#include <stdint.h>
-#include <inttypes.h>
-#include <pthread.h>
-#include <signal.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sched.h>
-#include <time.h>
-#include <unistd.h>
-
-enum { SYN_TICK = _PULSE_CODE_MINAVAIL, SYN_NOTICE, SYN_TOKEN = _IO_MAX + 1 };
-enum { SYN_SEND, SYN_PULSE };
-typedef struct { const char *peer; int mode; int coid; } link_t;
-typedef struct { uint16_t type; uint32_t seq; } token_t;
-typedef union { uint16_t type; token_t token; struct _pulse pulse; } inbox_t;
-#define SYN_MS UINT64_C(1000000)
-static void die(const char *s){ perror(s); exit(EXIT_FAILURE); }
-static uint64_t now_ns(clockid_t clock){
-    struct timespec ts;
-    if(clock_gettime(clock,&ts)<0) die("clock_gettime");
-    return (uint64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
-}
-static struct timespec stamp(uint64_t ns){
-    struct timespec ts = { .tv_sec=(time_t)(ns/1000000000), .tv_nsec=(long)(ns%1000000000) };
-    return ts;
-}
-static void connect_peers(link_t *links, uint64_t epoch){
-    for(link_t *l=links; l->peer; ++l){
-        while((l->coid=name_open(l->peer,0))==-1){
-            if(now_ns(CLOCK_MONOTONIC)>=epoch) die(l->peer);
-            const struct timespec retry = {0,10000000};
-            nanosleep(&retry,NULL);
-        }
-    }
-}
-static void publish(link_t *links, uint32_t seq){
-    for(link_t *l=links; l->peer; ++l){
-        if(l->mode==SYN_PULSE){
-            if(MsgSendPulse(l->coid,SYN_PRIORITY,SYN_NOTICE,(int)seq)<0) die("MsgSendPulse");
-        }else{
-            token_t m = {.type=SYN_TOKEN, .seq=seq};
-            if(MsgSend(l->coid,&m,sizeof(m),NULL,0)<0) die("MsgSend");
-        }
-    }
-}
-static int run_node(int argc,char **argv,link_t *links){
-    if(argc==2 && !strcmp(argv[1],"--epoch")){
-        printf("%" PRIu64 "\\n",now_ns(CLOCK_MONOTONIC)+3000*SYN_MS);
-        return 0;
-    }
-    if(argc!=2){ fprintf(stderr,"Use sh run.sh\\n"); return 1; }
-    uint64_t epoch=strtoull(argv[1],NULL,10);
-    name_attach_t *named=NULL;
-    int chid;
-    if(SYN_HAS_INBOX){
-        named=name_attach(NULL,SYN_CHANNEL,0);
-        if(!named) die("name_attach");
-        chid=named->chid;
-    }else{
-        chid=ChannelCreate(_NTO_CHF_PRIVATE);
-        if(chid<0) die("ChannelCreate");
-    }
-    int self=ConnectAttach(0,0,chid,_NTO_SIDE_CHANNEL,0);
-    if(self<0) die("ConnectAttach");
-    connect_peers(links,epoch);
-    struct sched_param sp={.sched_priority=SYN_PRIORITY};
-    int err=pthread_setschedparam(pthread_self(),SCHED_FIFO,&sp);
-    if(err){errno=err;die("SCHED_FIFO");}
-    struct sigevent event;
-    SIGEV_PULSE_INIT(&event,self,SYN_PRIORITY,SYN_TICK,0);
-    timer_t timer;
-    if(timer_create(CLOCK_MONOTONIC,&event,&timer)<0) die("timer_create");
-    struct itimerspec arm={.it_value=stamp(epoch),.it_interval=stamp(SYN_PERIOD_MS*SYN_MS)};
-    if(now_ns(CLOCK_MONOTONIC)>=epoch){fprintf(stderr,"Startup too slow. Increase epoch lead time.\\n");return 1;}
-    if(timer_settime(timer,TIMER_ABSTIME,&arm,NULL)<0) die("timer_settime");
-    uint32_t seq=0,sends=0,pulses=0;
-    for(;;){
-        inbox_t in={0};
-        rcvid_t r=MsgReceive(chid,&in,sizeof(in),NULL);
-        if(r==-1){if(errno==EINTR)continue;die("MsgReceive");}
-        if(r>0){
-            if(in.type==SYN_TOKEN){
-                ++sends;
-                if(MsgReply(r,EOK,NULL,0)<0) die("MsgReply");
-            }else if(in.type==_IO_CONNECT){
-                if(MsgReply(r,EOK,NULL,0)<0) die("connect reply");
-            }else MsgError(r,ENOSYS);
-            continue;
-        }
-        if(in.pulse.code==_PULSE_CODE_DISCONNECT){ConnectDetach(in.pulse.scoid);continue;}
-        if(in.pulse.code==SYN_NOTICE){++pulses;continue;}
-        if(in.pulse.code!=SYN_TICK)continue;
-        uint64_t release=epoch+(uint64_t)seq*SYN_PERIOD_MS*SYN_MS;
-        ++seq;
-        uint64_t start=now_ns(CLOCK_MONOTONIC);
-        /* Replace this synthetic workload with your own bounded task. */
-        uint64_t until=now_ns(CLOCK_THREAD_CPUTIME_ID)+SYN_WCET_MS*SYN_MS;
-        while(now_ns(CLOCK_THREAD_CPUTIME_ID)<until){}
-        publish(links,seq);
-        uint64_t finish=now_ns(CLOCK_MONOTONIC);
-        uint64_t response=finish-release;
-        printf("%s,%" PRIu32 ",%" PRIu64 ",%" PRIu64 ",%d,%" PRIu32 ",%" PRIu32 "\\n",
-            SYN_NODE_ID,seq,(start-release)/1000,response/1000,
-            (int)(response>SYN_DEADLINE_MS*SYN_MS),sends,pulses);
-        fflush(stdout);
-    }
-}
+`,o}var pb=`/* SYNAPSE benchmark for a trusted, isolated QNX 8.0 guest.\r
+ * One SCHED_FIFO thread services timer jobs, synchronous requests and pulses.\r
+ * Each release does synthetic CPU work and sends one token along each edge.\r
+ * A received token is acknowledged/counted, never recursively forwarded.\r
+ */\r
+#ifndef __QNXNTO__\r
+#error Compile this project with the QNX SDP 8.0 toolchain\r
+#endif\r
+#include <sys/neutrino.h>\r
+#include <sys/dispatch.h>\r
+#include <sys/iomsg.h>\r
+#include <errno.h>\r
+#include <stdint.h>\r
+#include <inttypes.h>\r
+#include <pthread.h>\r
+#include <signal.h>\r
+#include <stdio.h>\r
+#include <stdlib.h>\r
+#include <string.h>\r
+#include <sched.h>\r
+#include <time.h>\r
+#include <unistd.h>\r
+\r
+enum { SYN_TICK = _PULSE_CODE_MINAVAIL, SYN_NOTICE, SYN_TOKEN = _IO_MAX + 1 };\r
+enum { SYN_SEND, SYN_PULSE };\r
+typedef struct { const char *peer; int mode; int coid; } link_t;\r
+typedef struct { uint16_t type; uint32_t seq; } token_t;\r
+typedef union { uint16_t type; token_t token; struct _pulse pulse; } inbox_t;\r
+#define SYN_MS UINT64_C(1000000)\r
+static void die(const char *s){ perror(s); exit(EXIT_FAILURE); }\r
+static uint64_t now_ns(clockid_t clock){\r
+    struct timespec ts;\r
+    if(clock_gettime(clock,&ts)<0) die("clock_gettime");\r
+    return (uint64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;\r
+}\r
+static struct timespec stamp(uint64_t ns){\r
+    struct timespec ts = { .tv_sec=(time_t)(ns/1000000000), .tv_nsec=(long)(ns%1000000000) };\r
+    return ts;\r
+}\r
+static void connect_peers(link_t *links, uint64_t epoch){\r
+    for(link_t *l=links; l->peer; ++l){\r
+        while((l->coid=name_open(l->peer,0))==-1){\r
+            if(now_ns(CLOCK_MONOTONIC)>=epoch) die(l->peer);\r
+            const struct timespec retry = {0,10000000};\r
+            nanosleep(&retry,NULL);\r
+        }\r
+    }\r
+}\r
+static void publish(link_t *links, uint32_t seq){\r
+    for(link_t *l=links; l->peer; ++l){\r
+        if(l->mode==SYN_PULSE){\r
+            if(MsgSendPulse(l->coid,SYN_PRIORITY,SYN_NOTICE,(int)seq)<0) die("MsgSendPulse");\r
+        }else{\r
+            token_t m = {.type=SYN_TOKEN, .seq=seq};\r
+            if(MsgSend(l->coid,&m,sizeof(m),NULL,0)<0) die("MsgSend");\r
+        }\r
+    }\r
+}\r
+static int run_node(int argc,char **argv,link_t *links){\r
+    if(argc==2 && !strcmp(argv[1],"--epoch")){\r
+        printf("%" PRIu64 "\\n",now_ns(CLOCK_MONOTONIC)+3000*SYN_MS);\r
+        return 0;\r
+    }\r
+    if(argc!=2){ fprintf(stderr,"Use sh run.sh\\n"); return 1; }\r
+    uint64_t epoch=strtoull(argv[1],NULL,10);\r
+    name_attach_t *named=NULL;\r
+    int chid;\r
+    if(SYN_HAS_INBOX){\r
+        named=name_attach(NULL,SYN_CHANNEL,0);\r
+        if(!named) die("name_attach");\r
+        chid=named->chid;\r
+    }else{\r
+        chid=ChannelCreate(_NTO_CHF_PRIVATE);\r
+        if(chid<0) die("ChannelCreate");\r
+    }\r
+    int self=ConnectAttach(0,0,chid,_NTO_SIDE_CHANNEL,0);\r
+    if(self<0) die("ConnectAttach");\r
+    connect_peers(links,epoch);\r
+    struct sched_param sp={.sched_priority=SYN_PRIORITY};\r
+    int err=pthread_setschedparam(pthread_self(),SCHED_FIFO,&sp);\r
+    if(err){errno=err;die("SCHED_FIFO");}\r
+    struct sigevent event;\r
+    SIGEV_PULSE_INIT(&event,self,SYN_PRIORITY,SYN_TICK,0);\r
+    timer_t timer;\r
+    if(timer_create(CLOCK_MONOTONIC,&event,&timer)<0) die("timer_create");\r
+    struct itimerspec arm={.it_value=stamp(epoch),.it_interval=stamp(SYN_PERIOD_MS*SYN_MS)};\r
+    if(now_ns(CLOCK_MONOTONIC)>=epoch){fprintf(stderr,"Startup too slow. Increase epoch lead time.\\n");return 1;}\r
+    if(timer_settime(timer,TIMER_ABSTIME,&arm,NULL)<0) die("timer_settime");\r
+    uint32_t seq=0,sends=0,pulses=0;\r
+    for(;;){\r
+        inbox_t in={0};\r
+        rcvid_t r=MsgReceive(chid,&in,sizeof(in),NULL);\r
+        if(r==-1){if(errno==EINTR)continue;die("MsgReceive");}\r
+        if(r>0){\r
+            if(in.type==SYN_TOKEN){\r
+                ++sends;\r
+                if(MsgReply(r,EOK,NULL,0)<0) die("MsgReply");\r
+            }else if(in.type==_IO_CONNECT){\r
+                if(MsgReply(r,EOK,NULL,0)<0) die("connect reply");\r
+            }else MsgError(r,ENOSYS);\r
+            continue;\r
+        }\r
+        if(in.pulse.code==_PULSE_CODE_DISCONNECT){ConnectDetach(in.pulse.scoid);continue;}\r
+        if(in.pulse.code==SYN_NOTICE){++pulses;continue;}\r
+        if(in.pulse.code!=SYN_TICK)continue;\r
+        uint64_t release=epoch+(uint64_t)seq*SYN_PERIOD_MS*SYN_MS;\r
+        ++seq;\r
+        uint64_t start=now_ns(CLOCK_MONOTONIC);\r
+        /* Replace this synthetic workload with your own bounded task. */\r
+        uint64_t until=now_ns(CLOCK_THREAD_CPUTIME_ID)+SYN_WCET_MS*SYN_MS;\r
+        while(now_ns(CLOCK_THREAD_CPUTIME_ID)<until){}\r
+        publish(links,seq);\r
+        uint64_t finish=now_ns(CLOCK_MONOTONIC);\r
+        uint64_t response=finish-release;\r
+        printf("%s,%" PRIu32 ",%" PRIu64 ",%" PRIu64 ",%d,%" PRIu32 ",%" PRIu32 "\\n",\r
+            SYN_NODE_ID,seq,(start-release)/1000,response/1000,\r
+            (int)(response>SYN_DEADLINE_MS*SYN_MS),sends,pulses);\r
+        fflush(stdout);\r
+    }\r
+}\r
 `;var yb={Timer:gi,Sensor:di,Server:pi,Logger:hi},ep={Timer:"#7660d9",Sensor:"#078e88",Server:"#326ed5",Logger:"#bb6a19"},Xs=e=>(e*100).toFixed(1)+"%";function mb(e,t){let a=URL.createObjectURL(e instanceof Blob?e:new Blob([e],{type:"application/json"})),n=document.createElement("a");n.href=a,n.download=t,n.click(),setTimeout(()=>URL.revokeObjectURL(a),2e4)}function tM({id:e,data:t}){let a=yb[t.kind];return q.default.createElement("div",{className:"task",style:{"--t":ep[t.kind]}},Object.values(fe).map(n=>q.default.createElement(yr,{key:n,position:n,id:n,type:"source"})),q.default.createElement("div",{className:"top"},q.default.createElement("span",{className:"glyph"},q.default.createElement(a,{size:18})),q.default.createElement("div",null,q.default.createElement("small",null,t.kind," \xB7 ",e),q.default.createElement("b",null,t.name))),q.default.createElement("div",{className:"facts"},q.default.createElement("span",null,t.period," ms"),q.default.createElement("span",null,t.wcet," ms CPU"),q.default.createElement("span",null,"P",t.priority)))}var aM={task:tM};function nM({g:e,a:t,selected:a,update:n,drop:o,fix:r,mode:l}){let i=e.nodes.find(c=>c.id===a),u=e.edges.find(c=>c.id===a),s=t.loop.at(-1),h=c=>e.nodes.find(d=>d.id===c)?.data.name;return q.default.createElement("aside",null,q.default.createElement("section",null,q.default.createElement("div",{className:"title"},q.default.createElement(ei,null),"Analysis",q.default.createElement("span",{className:"badge "+(s?"warn":"good")},s?"Review":"Acyclic")),s?q.default.createElement("div",{className:"issue"},q.default.createElement("strong",null,q.default.createElement(Sn,null),"Possible deadlock"),q.default.createElement("p",null,[...t.loop.map(c=>h(c.source)),h(s.target)].join(" \u2192 ")),q.default.createElement("p",null,"Each sender could wait for the next. Change"," ",h(s.source)," \u2192 ",h(s.target)," only if no reply is needed."),q.default.createElement("button",{onClick:r},q.default.createElement(ti,null),"Use a pulse instead")):q.default.createElement("div",{className:"pass"},q.default.createElement(bn,null),"No blocking send cycle"),q.default.createElement("div",{className:"util"},q.default.createElement("span",null,"Modelled CPU load"),q.default.createElement("b",null,Xs(t.u))),q.default.createElement("div",{className:"rail"},q.default.createElement("div",{style:{width:Xs(Math.min(t.u,1)),background:t.u>1?"#ca4328":void 0}}),q.default.createElement("i",{style:{left:Xs(t.bound)}})),q.default.createElement("p",{className:"gray"},"RM bound ",Xs(t.bound)," \xB7 ",t.verdict),q.default.createElement("details",null,q.default.createElement("summary",null,"Timing and priorities (",t.gaps.length,")"),q.default.createElement("p",null,"U = \u03A3 C/T. The Liu\u2013Layland bound is sufficient for independent, preemptible, rate-monotonic tasks with D = T on one core. Crossing it alone does not imply deadline failure."),t.gaps.map(c=>q.default.createElement("p",{key:c.id},h(c.source)," \u2192 ",h(c.target)," waits on a lower base priority. QNX normally inherits sender priority. Check service time and queueing.")))),q.default.createElement("section",null,q.default.createElement("div",{className:"title"},q.default.createElement(mi,null),i?"Node properties":u?"Connection":"Inspector",(u||i)&&q.default.createElement("button",{className:"icon",title:"Delete selection",disabled:!!i&&e.nodes.length===1,onClick:()=>o(a)},q.default.createElement(xi,null))),i?q.default.createElement("div",{key:i.id,className:"fields"},q.default.createElement("label",{className:"full"},"Display name",q.default.createElement("input",{maxLength:"28",value:i.data.name,onChange:c=>n({name:c.target.value}),onBlur:c=>!c.target.value.trim()&&n({name:i.data.kind})})),[["period","Period (ms)"],["wcet","WCET (ms)"],["priority","FIFO priority"],["deadline","Deadline (ms)"]].map(([c,d])=>q.default.createElement("label",{key:c},d,q.default.createElement("input",{type:"number",min:"1",max:c==="priority"?63:1e4,defaultValue:i.data[c],onFocus:f=>f.target.select(),onChange:f=>{f.target.validity.valid&&f.target.value&&n({[c]:Number(f.target.value)})},onBlur:f=>{f.target.value=i.data[c]}}))),q.default.createElement("p",{className:"gray full"},"WCET is estimated CPU time per job. Higher FIFO numbers run first.")):u?q.default.createElement(q.default.Fragment,null,q.default.createElement("p",null,h(u.source)," \u2192 ",h(u.target)),q.default.createElement("label",null,"Channel behaviour",q.default.createElement("select",{value:u.mode,onChange:c=>l(u.id,c.target.value)},q.default.createElement("option",{value:"send"},"MsgSend \xB7 wait for reply"),q.default.createElement("option",{value:"pulse"},"Pulse \xB7 no reply")))):q.default.createElement("p",null,"Click a node or a connection to edit it.")))}function oM({g:e,measurement:t,upload:a}){let n=(0,q.useMemo)(()=>db(e),[e]),o=t?.hash===wr(e)?t.rows:null;if(n.limit)return q.default.createElement("div",{className:"page"},"Too many jobs to draw. Increase periods or use a shorter common multiple.");let r=n.jobs.filter(l=>l.miss).length;return q.default.createElement("main",{className:"page"},q.default.createElement("div",{className:"heading"},q.default.createElement("div",null,q.default.createElement("small",null,"HOST SIMULATION \xB7 SINGLE CORE"),q.default.createElement("h2",null,"Fixed-priority schedule")),q.default.createElement("button",{onClick:a},q.default.createElement(vr,null),"Import results.csv")),q.default.createElement("p",null,"Periodic releases begin together. This CPU-only baseline excludes IPC waits, priority inheritance, timers and logging overhead. Timing is estimated, even when a send cycle blocks export."),q.default.createElement("div",{className:"stats"},[[n.truncated?"Capped window":"Hyperperiod",n.end+" ms"],["Jobs released",n.jobs.length],["Missed in model",r],["Open jobs",n.jobs.filter(l=>!l.finish).length]].map(([l,i])=>q.default.createElement("div",{key:l},q.default.createElement("small",null,l),q.default.createElement("b",null,i)))),q.default.createElement("div",{className:"chart"},q.default.createElement("div",{className:"lane"},q.default.createElement("b",null,"Time (ms)"),q.default.createElement("div",{className:"ticks"},Array.from({length:9},(l,i)=>q.default.createElement("span",{key:i},+(n.end*i/8).toFixed(2))))),e.nodes.map(({id:l,data:i})=>q.default.createElement("div",{className:"lane",key:l},q.default.createElement("b",null,i.name),q.default.createElement("div",{className:"track"},n.segments.filter(u=>u.j.id===l).map(u=>q.default.createElement("i",{key:u.from,title:u.from+"\u2013"+u.to+" ms \xB7 due "+u.j.due+" ms",style:{left:100*u.from/n.end+"%",width:100*(u.to-u.from)/n.end+"%",background:u.j.miss?"#da402d":ep[i.kind]}}))))),q.default.createElement("p",null,"Coloured bars show CPU execution. Red marks jobs that missed a deadline. Hover over a bar for its interval.")),q.default.createElement("h3",null,"Model vs. QNX guest"),q.default.createElement("p",null,o?"Imported run \xB7 "+t.hash+" \xB7 Peaks are per sample window.":"No target measurements yet. Export the workflow, build it with qcc and run the generated launcher in QNX."),q.default.createElement("div",{className:"table"},q.default.createElement("table",null,q.default.createElement("thead",null,q.default.createElement("tr",null,["Node","Model peak","Target peak","Target misses","Sends received","Pulses received"].map(l=>q.default.createElement("th",{key:l},l)))),q.default.createElement("tbody",null,e.nodes.map(({id:l,data:i})=>{let u=n.jobs.filter(h=>h.finish&&h.id===l).map(h=>h.finish-h.start),s=o?.[l];return q.default.createElement("tr",{key:l},q.default.createElement("td",null,i.name),q.default.createElement("td",null,u.length?Math.max(...u)+" ms":"\u2014"),q.default.createElement("td",null,s?s.peak.toFixed(3)+" ms":"\u2014"),q.default.createElement("td",null,s?s.misses+" / "+s.count:"\u2014"),q.default.createElement("td",null,s?.sends??"\u2014"),q.default.createElement("td",null,s?.pulses??"\u2014"))})))))}function rM({files:e,back:t}){let[a,n]=(0,q.useState)("runtime.h");if(!e)return q.default.createElement("div",{className:"page"},q.default.createElement("h2",null,"Export paused"),q.default.createElement("p",null,"Resolve the synchronous send cycle or invalid fields in the canvas first."),q.default.createElement("button",{onClick:t},"Back to canvas"));let o=e[a]?a:"runtime.h",r=/\.[ch]$/.test(o)?"c":o.endsWith(".json")?"json":"plain";return q.default.createElement("div",{className:"code"},q.default.createElement("nav",null,q.default.createElement("small",null,"QNX 8.0 PROJECT"),Object.keys(e).map(l=>q.default.createElement("button",{className:l===o?"active":"",key:l,onClick:()=>n(l)},q.default.createElement(ii,null),l))),q.default.createElement("div",{className:"source"},q.default.createElement("div",{className:"heading"},q.default.createElement("b",null,o),q.default.createElement("span",null,"Generated \xB7 build with qcc to verify")),q.default.createElement("pre",{dangerouslySetInnerHTML:{__html:Jh.default.highlight(e[o],Jh.default.languages[r],r)}})))}function lM(){let[e,t]=(0,q.useState)(()=>{try{return eo(Sr(JSON.parse(localStorage.synapse1)))}catch{return $h()}}),[a,n]=(0,q.useState)("Canvas"),[o,r]=(0,q.useState)(e.nodes[1]?.id||e.nodes[0].id),[l,i]=(0,q.useState)(!1),[u,s]=(0,q.useState)(""),[h,c]=(0,q.useState)(null),d=(0,q.useRef)(),f=(0,q.useRef)(),v=$l(),m=(0,q.useMemo)(()=>Gs(e),[e]),y=(0,q.useMemo)(()=>{try{return hb(e,pb)}catch{return null}},[e]);(0,q.useEffect)(()=>{try{localStorage.synapse1=JSON.stringify(eo(Sr(e)))}catch{}},[e]),(0,q.useEffect)(()=>{if(u){let C=setTimeout(()=>s(""),4400);return()=>clearTimeout(C)}},[u]);function g(){setTimeout(()=>v.fitView({padding:.2,duration:200,maxZoom:1.25}),100)}(0,q.useEffect)(()=>{let C=()=>g();return window.addEventListener("resize",C),()=>window.removeEventListener("resize",C)},[v]);function x(C){t(eo(Sr(C))),n("Canvas"),r(C.nodes[0].id),i(!1),g()}function p(C){if(e.nodes.length>=24)return s("24-node limit");let B="n"+(Math.max(...e.nodes.map(R=>+R.id.slice(1)))+1),b={id:B,type:"task",position:{x:Math.max(...e.nodes.map(R=>R.position.x))+265,y:80},data:{kind:C,name:C+" "+B.slice(1),period:100,wcet:2,priority:10,deadline:100}};t({...e,nodes:e.nodes.concat(b)}),r(B),i(!1),g()}function S(C,B){t(b=>({...b,edges:b.edges.map(R=>R.id===C?{...R,mode:B}:R)})),r(C)}function L(C){t({...e,nodes:e.nodes.filter(B=>B.id!==C),edges:e.edges.filter(B=>![B.source,B.target,B.id].includes(C))}),r(null)}function I({source:C,target:B}){if(e.edges.some(R=>R.source===C&&R.target===B))return s("Connection already exists.");let b="e"+Date.now();t({...e,edges:[...e.edges,{id:b,source:C,target:B,mode:"send"}]}),r(b)}let _=e.edges.map(C=>{let B=e.nodes.find(N=>N.id===C.source).position,b=e.nodes.find(N=>N.id===C.target).position,R=b.x-B.x,T=b.y-B.y,M=Math.abs(R)>180&&Math.abs(T)>100,z=M?T<0?["top","bottom"]:["bottom","top"]:Math.abs(R)>Math.abs(T)?R>0?["right","left"]:["left","right"]:T>=0?["bottom","top"]:["top","bottom"],O=C.mode==="pulse",P=m.loop.includes(C),E=o===C.id?"#5546db":P?"#c75735":O?"#078e88":"#637493";return{...C,sourceHandle:z[0],targetHandle:z[1],type:M?"default":"smoothstep",pathOptions:{borderRadius:14},style:{stroke:E,strokeWidth:o===C.id?3:2,strokeDasharray:O?"5 5":void 0},markerEnd:{type:gn.ArrowClosed,color:E,width:18,height:18},label:O?"Pulse":"Send",labelBgPadding:[7,4],labelBgBorderRadius:6,labelBgStyle:{fill:"#fff",stroke:"#dde1eb"},labelStyle:{fill:E,fontSize:11,fontWeight:600},interactionWidth:25}});async function A(){if(!y){n("Canvas"),s("Resolve send cycles and complete the node names before export.");return}let C=new xb.default;Object.entries(y).forEach(([B,b])=>C.file(B,b)),mb(await C.generateAsync({type:"blob"}),"synapse-"+wr(e)+".zip")}async function H(C,B){try{let b=C.target.files[0];if(!b)return;if(b.size>8e6)throw Error("File too large.");B(await b.text())}catch(b){s(b.message)}finally{C.target.value=""}}return q.default.createElement("div",{className:"studio"},q.default.createElement("header",null,q.default.createElement("div",{className:"brand"},q.default.createElement("span",null,q.default.createElement(br,{size:23})),"Synapse"),q.default.createElement("div",{className:"tabs"},[[br,"Canvas"],[ni,"Schedule"],[vn,"Code"]].map(([C,B])=>q.default.createElement("button",{key:B,className:a===B?"active":"",onClick:()=>{n(B),i(!1)}},q.default.createElement(C,null),B))),q.default.createElement("button",{className:"primary",onClick:A},q.default.createElement(li,null),"Export QNX")),q.default.createElement("div",{className:"toolbar"},q.default.createElement("b",null,q.default.createElement(ai,null),"QNX 8.0"),q.default.createElement("span",{className:"count"},e.nodes.length," nodes \xB7 ",e.edges.length," channels"),q.default.createElement("div",{className:"flex"}),q.default.createElement("input",{ref:d,type:"file",hidden:!0,accept:".json",onChange:C=>H(C,B=>x(JSON.parse(B)))}),q.default.createElement("input",{ref:f,type:"file",hidden:!0,accept:".csv",onChange:C=>H(C,B=>{c(cb(e,B)),s("Target measurements loaded")})}),q.default.createElement("button",{className:"icon",title:"Import workflow JSON",onClick:()=>d.current.click()},q.default.createElement(vr,null)),q.default.createElement("button",{className:"icon",title:"Save workflow JSON",onClick:()=>mb(JSON.stringify(eo(e),null,2),"workflow.json")},q.default.createElement(ui,null)),q.default.createElement("button",{title:"Reset to example",onClick:()=>{confirm("Replace this workflow with the wind station example?")&&(c(null),x($h()))}},q.default.createElement(ci,null),"Example"),a==="Canvas"&&q.default.createElement("div",{className:"add"},q.default.createElement("button",{onClick:()=>i(!l)},q.default.createElement(fi,null),"Add node",q.default.createElement(oi,null)),l&&q.default.createElement("div",{className:"menu"},Wh.map(C=>{let B=yb[C];return q.default.createElement("button",{key:C,onClick:()=>p(C)},q.default.createElement(B,{color:ep[C]}),C)})))),a==="Canvas"?q.default.createElement("div",{className:"work"},q.default.createElement("div",{className:"canvas"},q.default.createElement($v,{nodes:e.nodes.map(C=>({...C,selected:C.id===o})),edges:_,nodeTypes:aM,minZoom:.1,maxZoom:2,fitView:!0,fitViewOptions:{padding:.18,maxZoom:1.25},connectionMode:da.Loose,onNodesChange:C=>t(B=>({...B,nodes:Zh(C.filter(b=>["dimensions","position"].includes(b.type)),B.nodes)})),onConnect:I,deleteKeyCode:null,onPaneClick:()=>{r(null),i(!1)},onNodeClick:(C,B)=>{r(B.id),i(!1)},onEdgeClick:(C,B)=>{r(B.id),i(!1)}},q.default.createElement(eb,{gap:20,size:1.15,color:"#cad0dd"}),q.default.createElement(ab,{showInteractive:!1})),q.default.createElement("div",{className:"hint"},q.default.createElement(si,null),"Drag between ports to connect \xB7 Select a line to edit")),q.default.createElement(nM,{g:e,a:m,selected:o,drop:L,mode:S,update:C=>t(B=>({...B,nodes:B.nodes.map(b=>b.id===o?{...b,data:{...b.data,...C}}:b)})),fix:()=>S(m.loop.at(-1).id,"pulse")})):a==="Schedule"?q.default.createElement(oM,{g:e,measurement:h,upload:()=>f.current.click()}):q.default.createElement(rM,{files:y,back:()=>n("Canvas")}),q.default.createElement("footer",null,q.default.createElement("span",null,q.default.createElement(ri,null),"QNX SDP 8.0 \xB7 x86_64"),q.default.createElement("span",null,"Host model \xB7 ",y?"Source ready":"Export blocked")),u&&q.default.createElement("div",{className:"toast",role:"status"},u))}(0,gb.createRoot)(document.getElementById("app")).render(q.default.createElement(Kh,null,q.default.createElement(lM,null)));})();
 /*! Bundled license information:
 

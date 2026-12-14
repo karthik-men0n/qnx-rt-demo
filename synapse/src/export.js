@@ -105,12 +105,12 @@ set -eu
 cd "$(dirname "$0")"
 nodes="${ids.join(" ")}"
 pids=""
-stop() {
+stop_nodes() {
   for p in $pids; do kill "$p" 2>/dev/null || :; done
   for p in $pids; do wait "$p" 2>/dev/null || :; done
   pids=""
 }
-trap 'stop' 0
+trap 'stop_nodes' 0
 trap 'exit 1' INT TERM
 rm -f results.csv
 epoch=$(./${ids[0]} --epoch)
@@ -120,7 +120,7 @@ for n in $nodes; do
 done
 sleep ${Math.max(9, 4 + Math.ceil((total * 3) / 1000))}
 for p in $pids; do kill -0 "$p" || exit 1; done
-stop
+stop_nodes
 echo '# synapse ${hash}' > results.tmp
 echo 'node,job,start_lag_us,response_us,miss,received_sends,received_pulses' >> results.tmp
 for n in $nodes; do

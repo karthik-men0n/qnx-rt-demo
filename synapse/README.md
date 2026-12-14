@@ -9,7 +9,7 @@ A standalone browser editor and source generator for exploring periodic workload
 3. The sample clock only needs a notification from the gust detector. Choose **Use a pulse instead**. The return path now carries no reply. For a request that needs a result, redesign the protocol instead of using this shortcut.
 4. Open **Schedule**. In the CPU-only model the example releases 15 jobs in 160 ms at 25% utilisation. Four worst modelled response times are 1, 4, 10 and 18 ms. Set the event log deadline to 12 ms to see a simulated miss, then restore 160 ms.
 5. Open **Code**, review the generated files and choose **Export QNX**. The bundled `example-qnx/` directory is the same corrected example. Every node has a C entry point. Common QNX calls live in `runtime.h`.
-6. Build and run in a guest using the instructions below. Import the resulting **results.csv** in **Schedule**. Inspect the number of received messages and pulses and compare measured responses with the CPU model. No measurements are included in the product.
+6. Build and run in a guest using the instructions below. Import the resulting **results.csv** in **Schedule**. Inspect the number of received messages and pulses and compare measured responses with the CPU model. A reference run from a QNX 8.0 guest is in `measurements/`.
 
 Drag nodes to move them. Connect two handles to add a send. Click a connection to change its mode or remove it. The toolbar saves and loads workflow JSON. The browser also attempts to remember the last valid graph locally. Use the JSON export for reliable storage.
 
@@ -26,7 +26,18 @@ The example-generation script overwrites generated sources in example-qnx. Use a
 
 ## QNX proof run
 
-**Verification status** · Host tests and browser export checked. No QNX build or guest execution was possible in the authoring workspace. Test the following in a QNX SDP 8.0 environment before presenting target results.
+**Verification status** · The bundled `example-qnx/` project was built with QNX SDP 8.0 `qcc` on a Windows host for `gcc_ntox86_64` and `gcc_ntoaarch64le` with `-Wall -Wextra` and produced zero warnings. The x86-64 binaries ran on a QNX 8.0.0 x86-64 guest (`mkqnximage` image, QEMU 8.2 TCG, 2 vCPU, no KVM) with `sh run.sh`. The run exited 0 with 570 samples, saved in [measurements/qemu-x86_64-results.csv](measurements/qemu-x86_64-results.csv).
+
+| Node | Period / WCET / prio | Jobs | Misses | Mean response | Max response | Model worst | Received |
+|---|---|---|---|---|---|---|---|
+| n1 Sample clock | 20 / 1 / 16 | 304 | 0 | 3.8 ms | 13.6 ms | 1 ms | 76 pulses |
+| n2 Wind sensor | 40 / 3 / 14 | 152 | 0 | 5.9 ms | 13.4 ms | 4 ms | 302 sends |
+| n3 Gust detector | 80 / 6 / 12 | 76 | 0 | 7.7 ms | 13.1 ms | 10 ms | 150 sends |
+| n4 Event log | 160 / 8 / 10 | 38 | 0 | 11.6 ms | 13.2 ms | 18 ms | 74 pulses |
+
+The job counts keep the 8:4:2:1 rate ratio. Every send was received and acknowledged, and so was every pulse (one feedback pulse per n3 job to n1, and one per n3 job to n4). The difference between model and measurement is expected and is what the comparison view is for. n1 is the highest priority, yet its response time steps through roughly 1.5 / 3.9 / 8.1 ms. Its synchronous `MsgSend` to n2 waits while n2 finishes its own job and n2's send to n3. The CPU-only model deliberately omits this send-blocking chain. QEMU TCG timing is not a hard real-time result.
+
+To reproduce in another QNX SDP 8.0 environment:
 
 Use a disposable x86-64 QNX 8.0 guest, preferably one vCPU. The guest needs SSH and file transfer, a writable executable /tmp, a shell, and permission for the requested priorities and local names. Use the existing rt-demo image helper if configured. On Linux or WSL, run these commands from synapse/ in Bash, replacing the address with the guest's actual address.
 

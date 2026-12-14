@@ -98,3 +98,11 @@ test("import compares exact graph configuration and validates samples", () => {
   g.nodes[0].data.priority++;
   assert.throws(() => parseLog(g, csv), /Wrong build/);
 });
+test("run.sh avoids pdksh built-in aliases as function names", () => {
+  // QNX /bin/sh is pdksh, which predefines `stop`, `r`, `history`, etc. as aliases;
+  // `stop() {` expands to `kill -STOP() {` and fails with "syntax error: `(' unexpected".
+  const sh = generate(example(true), runtime)["run.sh"];
+  const aliases = ["stop", "r", "history", "hash", "type", "functions", "integer", "nohup", "suspend", "autoload", "login", "local"];
+  for (const [, name] of sh.matchAll(/^\s*([A-Za-z_][\w]*)\s*\(\)\s*\{/gm))
+    assert.ok(!aliases.includes(name), `function ${name}() collides with a pdksh alias`);
+});
