@@ -2,6 +2,10 @@
 
 A standalone browser editor and source generator for exploring periodic workloads and message passing. Place this directory beside `src/` in [qnx-rt-demo](https://github.com/karthik-men0n/qnx-rt-demo) or use it on its own. It makes no changes to the starter. No web server, credentials or hardware are needed for the editor.
 
+## Explore the 5 ms experiment
+
+Open **Scope → Reference · 20 ms** and move the slider to 5 ms. Of the 304 clock jobs, 75 responses exceeded that threshold. The original run logged zero misses at its configured 20 ms deadline. **Send · 5 ms** and **Pulse · 5 ms** select separate exportable builds. Follow [the paired experiment](EXPERIMENT.md) to run them and overlay their recordings. **Play** on Canvas illustrates message passing using simulated CPU completions.
+
 ## Try the demonstration
 
 1. Open **dist/Synapse.html** in a desktop browser. The **Example** button restores the wind station if you have changed the graph.
@@ -41,7 +45,7 @@ The job counts keep the 8:4:2:1 rate ratio. What the logs do and do not show abo
 - **Pulse delivery is consistent with the counters but not proven.** `MsgSendPulse` succeeding means only that the pulse was queued. The receiver counters are cumulative and are sampled only when the receiver logs its own job. Pulses that arrive after its last logged job are therefore not counted, and the log does not record which sequence numbers arrived. n1's final count of 76 matches n3's 76 jobs. n4's count of 74 trails them by 2, which is consistent with n3's last two jobs falling after n4's last logged job, but the data cannot rule out a lost pulse. Proving delivery would need per-sequence logging on the receiver.
 - **Receive counters lag sender job counts for the same reason.** For example, n2 shows 302 sends against n1's 304 jobs.
 
-The difference between model and measurement is expected and is what the comparison view is for. n1 is the highest priority, yet its response time steps through roughly 1.5 / 3.9 / 8.1 ms. Its synchronous `MsgSend` to n2 waits while n2 finishes its own job and n2's send to n3. The CPU-only model deliberately omits this send-blocking chain. QEMU TCG timing is not a hard real-time result.
+The difference between model and measurement is expected and is what the comparison view is for. n1 is the highest priority, yet its response time steps through roughly 1.5 / 3.9 / 8.1 ms. A synchronous send from n1 can wait for n2, which in turn may be waiting for n3. These recordings do not isolate the time spent in IPC. The CPU-only model deliberately omits this send-blocking chain. QEMU TCG timing is not a hard real-time result.
 
 To reproduce in another QNX SDP 8.0 environment:
 

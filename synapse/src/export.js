@@ -25,7 +25,9 @@ export function parseLog(g, text) {
     "node,job,start_lag_us,response_us,miss,received_sends,received_pulses"
   )
     throw Error("Invalid CSV header.");
-  const rows = {};
+  const rows = {},
+    samples = {},
+    flags = {};
   for (const l of lines) {
     const [id, ...fields] = l.split(",");
     if (
@@ -49,6 +51,12 @@ export function parseLog(g, text) {
       fields.some((f) => !Number.isSafeInteger(+f))
     )
       throw Error("Missing or invalid sample.");
+    // miss is computed at nanosecond resolution before truncation to µs.
+    const deadline = g.nodes.find((n) => n.id === id).data.deadline * 1000;
+    if ((miss && response < deadline) || (!miss && response > deadline))
+      throw Error("Miss flag disagrees with the configured deadline.");
+    (samples[id] ??= []).push(response);
+    (flags[id] ??= []).push(miss);
     r.count++;
     r.peak = Math.max(r.peak, response / 1000);
     r.misses += miss;
@@ -56,7 +64,7 @@ export function parseLog(g, text) {
     r.pulses = p;
   }
   if (g.nodes.some((n) => !rows[n.id])) throw Error("Missing node samples.");
-  return { hash: fingerprint(g), rows };
+  return { hash: fingerprint(g), rows, samples, flags };
 }
 export function generate(input, runtime) {
   const g = clean(validate(input)),

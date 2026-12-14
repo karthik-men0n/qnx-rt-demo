@@ -19,6 +19,7 @@
 
 ## Demo video ([DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md))
 - [ ] Shows the generated code running on QNX: `uname -a` on the guest, then `sh run.sh`
+- [ ] Label the 20 ms reference and hypothetical thresholds. Only claim a measured 5 ms improvement after comparing both paired runs.
 - [ ] Under 3:00
 - [ ] No third-party trademarks or copyrighted music without permission
 - [ ] Uploaded to YouTube as **Public**
@@ -27,4 +28,4 @@
 - **Technological implementation:** generated multi-process QNX code with real message passing, verified on QNX 8.0
 - **Design:** a complete loop of design, analyse, simulate, generate, run and compare
 - **Potential impact:** catches send-hierarchy deadlocks and timing conflicts before they reach a target
-- **Innovation:** a QNX-specific deadlock rule, plus a model-vs-measurement comparison that exposed send blocking on the first run
+- **Innovation:** a QNX-specific deadlock rule, plus a model-vs-measurement comparison that revealed a repeating latency pattern in the first run

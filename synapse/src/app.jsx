@@ -15,6 +15,8 @@ import {
 import "@xyflow/react/dist/style.css";
 import "./style.css";
 import {
+  Play,
+  Square,
   Timer,
   Radio,
   Server,
@@ -47,6 +49,8 @@ import "prismjs/components/prism-json";
 import { example, validate, kinds, analyse, simulate, clean } from "./model";
 import { generate, fingerprint, parseLog } from "./export";
 import runtime from "./runtime.h";
+import Scope, { Chain } from "./Scope";
+import { builds, windStation, sendPath, playback } from "./experiment";
 const symbols = { Timer, Sensor: Radio, Server, Logger: ScrollText };
 const colors = {
   Timer: "#7660d9",
@@ -94,7 +98,7 @@ function Task({ id, data: d }) {
   );
 }
 const types = { task: Task };
-function Inspector({ g, a, selected, update, drop, fix, mode }) {
+function Inspector({ g, a, selected, update, drop, fix, mode, path, repair }) {
   const node = g.nodes.find((n) => n.id === selected),
     edge = g.edges.find((e) => e.id === selected);
   const culprit = a.loop.at(-1),
@@ -137,6 +141,7 @@ function Inspector({ g, a, selected, update, drop, fix, mode }) {
             No blocking send cycle
           </div>
         )}
+        <Chain {...{ g, path, repair }} />
         <div className="util">
           <span>Modelled CPU load</span>
           <b>{pct(a.u)}</b>
@@ -434,11 +439,61 @@ function Studio() {
     [selected, select] = state(g.nodes[1]?.id || g.nodes[0].id),
     [menu, show] = state(false),
     [msg, tell] = state(""),
-    [measurement, measure] = state(null);
+    [logs, saveLogs] = state(SYNAPSE_RECORDINGS),
+    [playing, play] = state(false),
+    [tick, seek] = state(0);
   const picker = useRef(),
     log = useRef(),
     rf = useReactFlow();
   const a = useMemo(() => analyse(g), [g]);
+  const hash = fingerprint(g);
+  const focus =
+    g.nodes.find((n) => n.id === selected)?.id ||
+    g.edges.find((e) => e.id === selected)?.source ||
+    g.nodes[0].id;
+  const path = useMemo(() => sendPath(g, focus), [g, focus]);
+  const frames = useMemo(
+    () => (playing && tab === "Canvas" ? playback(g, simulate(g), a.loop) : []),
+    [g, a, playing, tab],
+  );
+  const frame = frames.length ? frames[tick % frames.length] : null;
+  useEffect(() => {
+    seek(0);
+    if (frames.length < 2) return;
+    const timer = setInterval(() => seek((i) => (i + 1) % frames.length), 650);
+    return () => clearInterval(timer);
+  }, [frames]);
+  function repair(id) {
+    const e = g.edges.find((e) => e.id === id);
+    if (
+      !confirm(
+        "Change " +
+          e.source +
+          " → " +
+          e.target +
+          " to a pulse? Only continue if the sender needs no reply.",
+      )
+    )
+      return;
+    mode(id, "pulse");
+    select(e.source);
+    tell("Pulse selected. Export and rerun to measure the effect.");
+  }
+  function choose(k) {
+    if (hash === builds[k]) return;
+    if (
+      ![example(), ...Object.keys(builds).map(windStation)].some(
+        (preset) => JSON.stringify(clean(preset)) === JSON.stringify(clean(g)),
+      ) &&
+      !confirm(
+        "Replace the current workflow with the wind station preset? Save custom work first.",
+      )
+    )
+      return;
+    const target = windStation(k);
+    set(target);
+    select("n1");
+  }
   const files = useMemo(() => {
     try {
       return generate(g, runtime);
@@ -469,6 +524,7 @@ function Studio() {
     return () => window.removeEventListener("resize", fn);
   }, [rf]);
   function load(data) {
+    play(false);
     set(clean(validate(data)));
     go("Canvas");
     select(data.nodes[0].id);
@@ -538,29 +594,50 @@ function Studio() {
         : dy >= 0
           ? ["bottom", "top"]
           : ["top", "bottom"];
+    const active = frame?.edge === e.id;
+    const trace = path?.edges.includes(e);
     const pulse = e.mode === "pulse",
       bad = a.loop.includes(e),
-      color =
-        selected === e.id
-          ? "#5546db"
-          : bad
-            ? "#c75735"
-            : pulse
-              ? "#078e88"
-              : "#637493";
+      color = active
+        ? frame.reply || pulse
+          ? "#078e88"
+          : "#c07700"
+        : bad && playing
+          ? "#d14c38"
+          : selected === e.id || trace
+            ? "#5546db"
+            : bad
+              ? "#c75735"
+              : pulse
+                ? "#078e88"
+                : "#637493";
     return {
       ...e,
+      className: active ? (frame.reply ? "fly return" : "fly") : "",
       sourceHandle: sides[0],
       targetHandle: sides[1],
       type: diag ? "default" : "smoothstep",
       pathOptions: { borderRadius: 14 },
       style: {
         stroke: color,
-        strokeWidth: selected === e.id ? 3 : 2,
+        strokeWidth: selected === e.id || trace || (bad && playing) ? 3 : 2,
         strokeDasharray: pulse ? "5 5" : undefined,
       },
-      markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 },
-      label: pulse ? "Pulse" : "Send",
+      markerStart:
+        active && frame.reply
+          ? {
+              type: MarkerType.ArrowClosed,
+              color,
+              width: 13,
+              height: 13,
+              orient: "auto-start-reverse",
+            }
+          : undefined,
+      markerEnd:
+        active && frame.reply
+          ? undefined
+          : { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
+      label: active && frame.reply ? "Reply" : pulse ? "Pulse" : "Send",
       labelBgPadding: [7, 4],
       labelBgBorderRadius: 6,
       labelBgStyle: { fill: "#fff", stroke: "#dde1eb" },
@@ -606,12 +683,14 @@ function Studio() {
           {[
             [Workflow, "Canvas"],
             [ChartGantt, "Schedule"],
+            [Activity, "Scope"],
             [Braces, "Code"],
           ].map(([Icon, t]) => (
             <button
               key={t}
               className={tab === t ? "active" : ""}
               onClick={() => {
+                play(false);
                 go(t);
                 show(false);
               }}
@@ -649,7 +728,18 @@ function Studio() {
           accept=".csv"
           onChange={(e) =>
             read(e, (s) => {
-              measure(parseLog(g, s));
+              const parsed = parseLog(g, s);
+              saveLogs((prev) => {
+                const next = { ...prev, [parsed.hash]: parsed };
+                // Bound session storage while retaining the two experiment results.
+                for (const key of Object.keys(next))
+                  if (
+                    key !== parsed.hash &&
+                    !Object.values(builds).includes(key)
+                  )
+                    delete next[key];
+                return next;
+              });
               tell("Target measurements loaded");
             })
           }
@@ -676,7 +766,7 @@ function Studio() {
             if (
               confirm("Replace this workflow with the wind station example?")
             ) {
-              measure(null);
+              play(false);
               load(example());
             }
           }}
@@ -685,26 +775,37 @@ function Studio() {
           Example
         </button>
         {tab === "Canvas" && (
-          <div className="add">
-            <button onClick={() => show(!menu)}>
-              <Plus />
-              Add node
-              <ChevronDown />
+          <>
+            <button
+              onClick={() => {
+                play(!playing);
+                show(false);
+              }}
+            >
+              {playing ? <Square /> : <Play />}
+              {playing ? "Stop" : "Play"}
             </button>
-            {menu && (
-              <div className="menu">
-                {kinds.map((k) => {
-                  const I = symbols[k];
-                  return (
-                    <button key={k} onClick={() => add(k)}>
-                      <I color={colors[k]} />
-                      {k}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+            <div className="add">
+              <button onClick={() => show(!menu)}>
+                <Plus />
+                Add node
+                <ChevronDown />
+              </button>
+              {menu && (
+                <div className="menu">
+                  {kinds.map((k) => {
+                    const I = symbols[k];
+                    return (
+                      <button key={k} onClick={() => add(k)}>
+                        <I color={colors[k]} />
+                        {k}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </>
         )}
       </div>
       {tab === "Canvas" ? (
@@ -714,6 +815,15 @@ function Studio() {
               nodes={g.nodes.map((n) => ({
                 ...n,
                 selected: n.id === selected,
+                className: frame?.blocked?.includes(n.id)
+                  ? "blocked"
+                  : frame?.waiting === n.id
+                    ? "waiting"
+                    : frame?.running === n.id
+                      ? "running"
+                      : path?.nodes.includes(n.id) && path.edges.length
+                        ? "in-chain"
+                        : "",
               }))}
               edges={edges}
               nodeTypes={types}
@@ -753,11 +863,17 @@ function Studio() {
             </ReactFlow>
             <div className="hint">
               <Info />
-              Drag between ports to connect · Select a line to edit
+              {playing
+                ? frame?.blocked
+                  ? "Simulated · Possible deadlock · Send cycle frozen"
+                  : frame
+                    ? "Simulated · " + frame.time + " ms · Illustrative IPC"
+                    : "Playback unavailable · Job limit"
+                : "Drag between ports to connect · Select a line to edit"}
             </div>
           </div>
           <Inspector
-            {...{ g, a, selected, drop, mode }}
+            {...{ g, a, selected, drop, mode, path, repair }}
             update={(d) =>
               set((x) => ({
                 ...x,
@@ -766,13 +882,21 @@ function Studio() {
                 ),
               }))
             }
-            fix={() => mode(a.loop.at(-1).id, "pulse")}
+            fix={() => {
+              mode(a.loop.at(-1).id, "pulse");
+              select(a.loop[0].source);
+            }}
           />
         </div>
       ) : tab === "Schedule" ? (
         <Schedule
           g={g}
-          measurement={measurement}
+          measurement={logs[hash]}
+          upload={() => log.current.click()}
+        />
+      ) : tab === "Scope" ? (
+        <Scope
+          {...{ g, logs, choose, repair }}
           upload={() => log.current.click()}
         />
       ) : (
@@ -783,7 +907,10 @@ function Studio() {
           <CircuitBoard />
           QNX SDP 8.0 · x86_64
         </span>
-        <span>Host model · {files ? "Source ready" : "Export blocked"}</span>
+        <span>
+          {playing ? "Simulated · Illustrative IPC" : "Host model"} ·{" "}
+          {files ? "Source ready" : "Export blocked"}
+        </span>
       </footer>
       {msg && (
         <div className="toast" role="status">

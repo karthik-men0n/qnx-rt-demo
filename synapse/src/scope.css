@@ -1,0 +1,381 @@
+.scope {
+  padding: 20px max(3vw, 20px);
+  font-variant-numeric: tabular-nums;
+  background: #fafbfe;
+}
+.scope > .heading small {
+  color: #5546c5;
+}
+.scope .presets,
+.scope-bar,
+.legend,
+.scope-controls,
+.counts,
+.status-pair,
+.path,
+.score {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.scope .presets button[aria-pressed="true"] {
+  background: #5646d4;
+  color: white;
+  border-color: #5646d4;
+}
+.scope-bar {
+  margin: 16px 0;
+  font-size: 12px;
+  color: #69748b;
+}
+.scope-bar select {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  font-weight: 600;
+}
+.scope-bar button {
+  margin-left: auto;
+}
+.status-pair {
+  margin: -5px 0 12px;
+  font-size: 12px;
+}
+.status-pair span {
+  color: #483aa8;
+  background: #edebff;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.scope-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 306px;
+  gap: 20px;
+  align-items: start;
+}
+.score,
+.threshold,
+.phase,
+.chain,
+.no-run {
+  background: white;
+  border: 1px solid #dee2ed;
+  border-radius: 12px;
+  padding: 15px;
+}
+.score {
+  margin-bottom: 12px;
+  gap: 20px;
+}
+.score > div {
+  flex: 1;
+  min-width: max-content;
+}
+.score b {
+  display: block;
+  font-size: 19px;
+  letter-spacing: -0.4px;
+}
+.score span,
+.scope p,
+.chain p,
+.threshold small,
+.chain small {
+  font-size: 12px;
+}
+.score small,
+.score span,
+.threshold small,
+.chain small {
+  color: #606e87;
+}
+.screen {
+  background: #141d30;
+  color: #cfdef6;
+  border-radius: 14px;
+  padding: 16px 20px;
+  font-size: 12px;
+}
+.legend {
+  gap: 18px;
+  font-weight: 600;
+}
+.plot {
+  position: relative;
+  height: clamp(170px, 25vh, 320px);
+  margin: 22px 54px 20px 36px;
+}
+.plot svg {
+  overflow: visible;
+}
+.plot i,
+.tick,
+.limit,
+.hover {
+  position: absolute;
+}
+.plot i {
+  width: 6px;
+  height: 6px;
+  transform: translate(-50%, 50%);
+  border-radius: 100%;
+}
+.plot .late {
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, 50%) rotate(45deg);
+  border-radius: 1px;
+}
+.tick,
+.limit {
+  transform: translateY(50%);
+  font: 11px monospace;
+}
+.tick {
+  right: calc(100% + 10px);
+  color: #a9b8d3;
+}
+.limit {
+  left: calc(100% + 10px);
+  color: #ffcd87;
+  white-space: nowrap;
+}
+.hover {
+  inset: 0;
+  cursor: crosshair;
+}
+.screen button {
+  background: #263450;
+  border-color: #394761;
+  color: #c5d6ee;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.reading {
+  margin-left: auto;
+}
+.threshold {
+  margin-top: 12px;
+}
+.threshold input {
+  accent-color: #5a48d5;
+  padding: 0;
+  margin: 13px 0;
+  cursor: ew-resize;
+}
+.threshold button {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.threshold small,
+.chain small {
+  display: block;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 400;
+  margin-top: 5px;
+}
+.counts {
+  color: #4c40b6;
+  justify-content: space-between;
+}
+.chain {
+  background: #f2f1ff;
+  border-color: #dedafa;
+  color: #372f83;
+}
+aside .chain {
+  margin-top: 12px;
+  font-size: 13px;
+  padding: 12px;
+}
+.chain button {
+  color: #4836bb;
+  border-color: #cdc6f8;
+  width: 100%;
+}
+.chain p {
+  color: #47496a;
+  margin: 9px 0;
+}
+.path {
+  font-size: 11px;
+  font-weight: 650;
+  gap: 3px;
+  margin: 10px 0;
+}
+.path span {
+  padding: 4px 6px;
+  border: 1px solid #dedafa;
+  border-radius: 5px;
+  background: white;
+}
+.path svg {
+  width: 12px;
+}
+.phase {
+  margin-top: 12px;
+}
+.phase > div {
+  display: flex;
+  justify-content: space-between;
+  background: #f2f6fa;
+  border-radius: 8px;
+  padding: 9px;
+}
+.phase strong {
+  display: block;
+  color: #14756a;
+  font-size: 17px;
+}
+.phase small {
+  color: #59657b;
+  letter-spacing: 0;
+}
+.phase p:last-child {
+  margin-bottom: 0;
+}
+.no-run {
+  text-align: center;
+  padding: 60px 15px;
+}
+.no-run .lucide {
+  color: #5949da;
+  width: 34px;
+  height: 34px;
+}
+.react-flow__node.in-chain .task {
+  border-color: #8978df;
+}
+.react-flow__node.running .task,
+.react-flow__node.waiting .task,
+.react-flow__node.blocked .task {
+  outline: 2px solid var(--state);
+  background: color-mix(in srgb, var(--state) 7%, white);
+}
+.react-flow__node.running {
+  --state: #078e88;
+}
+.react-flow__node.waiting {
+  --state: #d38b10;
+}
+.react-flow__node.blocked {
+  --state: #d14c38;
+}
+.react-flow__node:is(.running, .waiting, .blocked) .task:after {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 12px;
+  color: white;
+  background: var(--state);
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.running .task:after {
+  content: "Running";
+}
+.waiting .task:after {
+  content: "Waiting for reply";
+  color: #342100 !important;
+  background: #ffd185 !important;
+}
+.blocked .task:after {
+  content: "Possible deadlock";
+}
+.react-flow__edge.fly .react-flow__edge-path {
+  stroke-dasharray: 1 24;
+  stroke-linecap: round;
+  stroke-width: 5;
+  animation: travel 0.42s linear infinite;
+}
+.react-flow__edge.return .react-flow__edge-path {
+  animation-direction: reverse;
+}
+@keyframes travel {
+  to {
+    stroke-dashoffset: -50;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__edge.fly .react-flow__edge-path {
+    animation: none;
+  }
+}
+@media (max-width: 1000px) {
+  .scope-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .screen {
+    padding: 12px;
+  }
+  .presets button {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .scope-bar button {
+    margin-left: 0;
+  }
+  .scope-bar select {
+    max-width: 195px;
+  }
+  .tabs button {
+    padding: 6px 5px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .scope {
+    padding: 14px;
+  }
+  .score {
+    gap: 10px;
+  }
+  .score b {
+    font-size: 16px;
+  }
+  .plot {
+    margin-right: 46px;
+  }
+  .scope-side {
+    min-width: 0;
+  }
+}
+.score .whatif {
+  color: #b03029;
+}
+@media (min-width: 1001px) and (max-height: 900px) {
+  .scope {
+    padding-top: 12px;
+  }
+  .scope-bar {
+    margin: 8px 0 10px;
+  }
+  .score,
+  .threshold,
+  .screen {
+    padding: 10px 15px;
+  }
+  .plot {
+    height: clamp(125px, 21vh, 190px);
+    margin-top: 16px;
+    margin-bottom: 14px;
+  }
+  .threshold input {
+    margin: 7px 0;
+  }
+  .phase,
+  .chain {
+    padding: 12px;
+  }
+}
+.chain .risk {
+  color: #903f1b;
+  background: #fff0df;
+  padding: 8px;
+  border-radius: 6px;
+}

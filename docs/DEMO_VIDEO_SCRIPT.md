@@ -1,18 +1,23 @@
-# SYNAPSE demo video plan (keep under 3:00)
+# SYNAPSE demo · 80 seconds
+
+Record the [paired experiment](../synapse/EXPERIMENT.md) on the same guest first. Use measured values from the recordings. Show the correct denominator for each run. Keep “QNX 8.0 · QEMU software emulation” visible on guest and recording shots.
 
 | Time | Show | Say |
 | --- | --- | --- |
-| 0:00–0:15 | Title card: SYNAPSE, the tagline and the category | "A visual studio that catches QNX design bugs before you write code, then generates the code." |
-| 0:15–0:35 | `Synapse.html` with the wind-station example and the send cycle highlighted in red | "MsgSend blocks until reply. This loop of three sends can deadlock, which breaks QNX's send-hierarchy rule. Export is blocked." |
-| 0:35–0:50 | Click **Use a pulse instead**. The warning clears. | "The feedback only needs a notification, so it becomes a pulse, which never waits." |
-| 0:50–1:15 | **Schedule** tab. Set the event-log deadline to 12 ms to show the miss, then restore it. | "Rate-monotonic analysis and a preemptive simulator show deadline misses before deployment." |
-| 1:15–1:30 | **Code** tab, then **Export QNX** | "One QNX process per node: named channels, MsgSend/MsgReply, pulse timers, SCHED_FIFO." |
-| 1:30–1:50 | Windows terminal: `qnxsdp-env.bat`, then `make` builds the 4 nodes | "Built with QNX SDP 8.0 qcc, with no warnings." |
-| 1:50–2:25 | QNX serial console: `uname -a`, then `sh run.sh`, then the `results.csv` tail | "Running on QNX 8.0. Four processes talking through message passing, zero deadline misses." |
-| 2:25–2:50 | Import `results.csv` in **Schedule** and point at n1: model 1 ms, measured 13.6 ms | "The model says 1 ms. QNX says up to 13.6, because the top-priority sender waits on its receivers. That is what this tool exists to show." |
-| 2:50–3:00 | Repo URL and what's next | Close |
+| 0–7 s | Scope, Send at 5 ms. Enlarge n1's model and logged miss counts. | “Can our highest-priority clock meet a five-millisecond deadline?” |
+| 7–16 s | Hover across four consecutive jobs. Hold on the phase medians. | “SYNAPSE compares our CPU model with measurements from QNX.” |
+| 16–28 s | Select n1 on Canvas. Trace n1 → n2 → n3. Play the simulated send and reply. | “The clock sends a message and waits. The sensor it calls can be waiting too.” |
+| 28–38 s | Click Make n1 → n2 a pulse. Show the dashed edge and generated n1.c. | “This clock only needs to notify the sensor. A pulse removes the wait for a reply.” |
+| 38–49 s | Show Export QNX, then the real qcc build for both configurations. | “Same workload. Same deadline. One connection changes.” |
+| 49–64 s | Show uname and sh run-pair.sh on the QNX guest. Hold on both totals. | “We ran both builds on the same QNX guest.” |
+| 64–77 s | Import the two CSVs, overlay both traces and show logged totals and sample counts. | Read the observed change in miss rate. If the result is mixed, state that. |
+| 77–80 s | SYNAPSE and the repository URL. | Leave silent. |
 
-## Recording the QNX part (exe.dev VM)
+## If only the reference is available
+
+Open on the 20 ms reference and drag the threshold to 5 ms. Say “The clock met every 20 millisecond deadline. But 75 of 304 responses took longer than five milliseconds.” Keep the hypothetical label in frame. Show the reference guest run if recorded. End with the proposed pulse experiment and avoid any claim of measured improvement.
+
+## Reference recording only (exe.dev VM)
 
 ```bash
 ssh qnx-rt-demo.exe.xyz
@@ -21,6 +26,6 @@ pgrep -f qemu-system || ./boot-qnx.sh    # wait ~60 s for "Startup complete"
 python3 qnx_console.py output/console.sock "uname -a" "cd /data/home/root/syn && sh run.sh | tail -8"
 ```
 
-The binaries are already in `/data/home/root/syn` on the guest. Mention on screen that this is QEMU in software emulation, so the timings are illustrative.
+Confirm that the reference binaries are still in `/data/home/root/syn` on the guest. Mention on screen that this is QEMU in software emulation, so the timings are illustrative.
 
 Recording tips: use OBS Studio for screen and voice, and no copyrighted music. Upload to YouTube as **Public**.

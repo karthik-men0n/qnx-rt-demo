@@ -23,10 +23,10 @@ SYNAPSE is a browser-based studio for designing QNX process graphs.
 2. **Catch deadlocks before code exists.** SYNAPSE finds blocking send cycles, highlights the exact loop and blocks export. One click, **Use a pulse instead**, turns the feedback edge into a pulse, applying the send-hierarchy rule.
 3. **Check timing.** It runs rate-monotonic utilisation analysis against the Liu & Layland bound and flags priority-ordering review points. A fixed-priority preemptive simulator draws one hyperperiod as a Gantt timeline, so you can watch a deadline miss happen and fix it.
 4. **Generate native QNX code.** **Export QNX** produces a ZIP with one C program per node, a shared QNX runtime, a `Makefile` for `qcc` and a launcher script.
-5. **Close the loop with real measurements.** The generated programs log the response time of every job on the target. You import that CSV back into SYNAPSE and compare the model against what QNX actually did.
+5. **Close the loop with real measurements.** The generated programs log the response time of every job on the target. You import that CSV back into SYNAPSE and compare the model against what QNX actually did. Scope plots each response, lets you explore other deadlines and overlays the two matched configurations when both recordings are available.
 
 ## How we built it
-- **Studio:** React, React Flow, JSZip and Prism, bundled with esbuild into a single offline HTML file. The analysis, simulator and generator are plain JavaScript modules covered by 11 Node tests.
+- **Studio:** React, React Flow, JSZip and Prism, bundled with esbuild into a single offline HTML file. The analysis, simulator and generator are plain JavaScript modules covered by 16 Node tests.
 - **Generated runtime (QNX 8.0, C11):** each node is its own process. It publishes a named channel with `name_attach`, finds its peers with `name_open` and sets its own `SCHED_FIFO` priority. A `timer_create` timer delivers periodic pulses (`SIGEV_PULSE_INIT`, absolute `timer_settime` from a shared epoch). A single `MsgReceive` loop handles timer ticks, synchronous sends (answered with `MsgReply`), pulses and disconnects. Synthetic CPU work is timed with `CLOCK_THREAD_CPUTIME_ID`.
 - **Toolchain and target:** QNX SDP 8.0 `qcc` (`gcc_ntox86_64`, `gcc_ntoaarch64le`) and a QNX 8.0 x86-64 image built with `mkqnximage`, running under QEMU.
 
@@ -44,7 +44,7 @@ SYNAPSE is a browser-based studio for designing QNX process graphs.
 
 ## Accomplishments that we're proud of
 - **The generated code runs on real QNX 8.0.** It builds with zero warnings on two architectures. The guest run produced 570 job samples across 4 processes, with 0 deadline misses and the expected 8:4:2:1 job ratio.
-- **The model-vs-measurement view earned its place on its first run.** The highest-priority node's measured response reached 13.6 ms against a 1 ms CPU-only model. Its synchronous `MsgSend` waits while lower-priority receivers finish their own work. That is a real QNX design trade-off, made visible by the tool.
+- **The model-vs-measurement view earned its place on its first run.** The highest-priority node's measured response reached 13.6 ms against a 1 ms CPU-only model. In Scope, 75 of the 304 clock responses exceed a hypothetical 5 ms threshold. The recorded deadline was 20 ms. Synchronous sends may contribute to the pattern. We built two 5 ms presets to test that hypothesis on the same guest, changing only the first send to a pulse.
 - **The deadlock check is QNX-specific.** It is built on the send-hierarchy rule, not a generic graph lint.
 
 ## What we learned
