@@ -19,7 +19,8 @@
 
 ## Demo video ([DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md))
 - [ ] Shows the generated code running on QNX: `uname -a` on the guest, then `sh run.sh`
-- [ ] Label the 20 ms reference and hypothetical thresholds. Only claim a measured 5 ms improvement after comparing both paired runs.
+- [x] Paired 5 ms runs recorded on the guest: send 76/304 misses, pulse 0/304 (`synapse/measurements/`)
+- [ ] Label the 20 ms reference slider as hypothetical, and keep "QEMU software emulation" visible on the measured 5 ms results
 - [ ] Under 3:00
 - [ ] No third-party trademarks or copyrighted music without permission
 - [ ] Uploaded to YouTube as **Public**

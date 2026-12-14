@@ -4,7 +4,7 @@ A standalone browser editor and source generator for exploring periodic workload
 
 ## Explore the 5 ms experiment
 
-Open **Scope → Reference · 20 ms** and move the slider to 5 ms. Of the 304 clock jobs, 75 responses exceeded that threshold. The original run logged zero misses at its configured 20 ms deadline. **Send · 5 ms** and **Pulse · 5 ms** select separate exportable builds. Follow [the paired experiment](EXPERIMENT.md) to run them and overlay their recordings. **Play** on Canvas illustrates message passing using simulated CPU completions.
+Open **Scope → Reference · 20 ms** and move the slider to 5 ms. Of the 304 clock jobs, 75 responses exceeded that threshold. The original run logged zero misses at its configured 20 ms deadline. **Send · 5 ms** and **Pulse · 5 ms** select separate exportable builds. Both were run on the same QNX 8.0 guest and their recordings are bundled. With a blocking send from n1 to n2, the clock missed 76 of 304 deadlines (peak 12.52 ms). Changing only that edge to a pulse gave 0 of 304 (peak 2.72 ms). See [the paired experiment](EXPERIMENT.md) for details and caveats. **Play** on Canvas illustrates message passing using simulated CPU completions.
 
 ## Try the demonstration
 

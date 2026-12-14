@@ -12,7 +12,7 @@ QNX applications are built from processes that talk through synchronous message 
 
 SYNAPSE is a browser-based studio for designing QNX process graphs. You draw the graph, and SYNAPSE checks it against those rules before any code exists. It also simulates the schedule and generates a QNX 8.0 C project that builds with `qcc` and runs on the target. That generated project logs per-job timings, and you import them back into the studio to compare the model with the real run.
 
-**Try the timing experiment.** Open the offline studio, choose **Scope → Reference · 20 ms** and slide the threshold to 5 ms. Follow [the paired QNX experiment](synapse/EXPERIMENT.md) to compare a blocking send and a pulse at the same 5 ms deadline.
+**Try the timing experiment.** Open the offline studio, choose **Scope → Reference · 20 ms** and slide the threshold to 5 ms. Then choose **Send · 5 ms** to overlay [the paired QNX experiment](synapse/EXPERIMENT.md). On the same QNX 8.0 guest, at the same 5 ms deadline, a blocking send from the clock gave **76 of 304 misses**. Changing only that one edge to a pulse gave **0 of 304**.
 
 ## What it does
 
@@ -50,6 +50,7 @@ The bundled example in [`synapse/example-qnx/`](synapse/example-qnx/) is what th
 - **Run:** executed on a QNX 8.0.0 x86-64 guest (`uname`: `QNX qnxdemo 8.0.0 … x86pc x86_64`) under QEMU in software emulation. The run produced 570 job samples with 0 deadline misses, and every logged send was acknowledged.
 - **Data:** the raw results are in [synapse/measurements/qemu-x86_64-results.csv](synapse/measurements/qemu-x86_64-results.csv). [synapse/README.md](synapse/README.md#qnx-proof-run) gives the per-node numbers and explains what the counters do and do not prove.
 - **Model vs. measurement:** the highest-priority node measured up to 13.6 ms against a 1 ms CPU-only model, and can wait on synchronous sends. These measurements alone cannot tell us how much time was spent waiting.
+- **Paired 5 ms experiment:** two more generated builds ran on the same guest, identical except for the n1 → n2 edge. With a send, the clock missed 76/304 jobs (all at the 80 ms coincident release, peak 12.52 ms). With a pulse it missed 0/304 (peak 2.72 ms). The data is in [synapse/measurements/](synapse/measurements/), and [synapse/EXPERIMENT.md](synapse/EXPERIMENT.md) has the details and caveats.
 - **Timing caveat:** the emulated guest had no KVM. Treat its timings as illustrative, not hard real-time results.
 - **Not run on hardware:** the aarch64 build was not run on a Raspberry Pi 5.
 

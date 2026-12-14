@@ -13,6 +13,30 @@ Record the [paired experiment](../synapse/EXPERIMENT.md) on the same guest first
 | 64–77 s | Import the two CSVs, overlay both traces and show logged totals and sample counts. | Read the observed change in miss rate. If the result is mixed, state that. |
 | 77–80 s | SYNAPSE and the repository URL. | Leave silent. |
 
+## Measured values to read out
+
+| n1, 5 ms deadline | Send | Pulse |
+| --- | ---: | ---: |
+| Logged misses | 76 / 304 | 0 / 304 |
+| Peak response | 12.52 ms | 2.72 ms |
+
+All 76 send-build misses fall at the 0 ms offset of each 80 ms cycle. Source: `synapse/measurements/qemu-x86_64-5ms-*.csv`.
+
+## Recording the paired run on the guest (exe.dev VM)
+
+Both builds are already on the guest in `/data/home/root/pair1`, but `run-pair.sh` refuses to overwrite earlier results. Copy them to a fresh directory without the old CSVs, then run:
+
+```bash
+ssh qnx-rt-demo.exe.xyz
+cd ~/qnx
+pgrep -f qemu-system || ./boot-qnx.sh    # wait ~60 s for "Startup complete"
+python3 qnx_console.py output/console.sock "uname -a" \
+  "rm -rf /data/home/root/pair2 && mkdir /data/home/root/pair2 && cd /data/home/root/pair1 && for v in send pulse; do mkdir ../pair2/\$v; cp \$v/n1 \$v/n2 \$v/n3 \$v/n4 \$v/run.sh ../pair2/\$v/; done; cp run-pair.sh ../pair2/" \
+  "cd /data/home/root/pair2 && sh run-pair.sh 2>/dev/null"
+```
+
+`2>/dev/null` hides the two harmless shutdown messages that the send run prints while `run.sh` is stopping its nodes. A new recording will differ slightly from the bundled one, so read out the values it prints.
+
 ## If only the reference is available
 
 Open on the 20 ms reference and drag the threshold to 5 ms. Say “The clock met every 20 millisecond deadline. But 75 of 304 responses took longer than five milliseconds.” Keep the hypothetical label in frame. Show the reference guest run if recorded. End with the proposed pulse experiment and avoid any claim of measured improvement.

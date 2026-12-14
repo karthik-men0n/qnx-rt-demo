@@ -1,6 +1,25 @@
 # Can a notification remove a deadline miss?
 
-The recorded QNX 8.0 x86-64 QEMU reference used a 20 ms deadline. It logged zero misses. Its sample clock took more than 5 ms on 75 of 304 jobs. That is a retrospective observation. The two new configurations below require their own measurements.
+The recorded QNX 8.0 x86-64 QEMU reference used a 20 ms deadline. It logged zero misses. Its sample clock took more than 5 ms on 75 of 304 jobs. That is a retrospective observation, so we then ran the two 5 ms configurations below on QNX.
+
+## Result (measured)
+
+Both builds ran back to back with `sh run-pair.sh` on the same QNX 8.0.0 x86-64 guest (`QNX qnxdemo 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64`; QEMU 8.2 TCG, 2 vCPU, no KVM). Each run covered the same ~6 s window. They were built with QNX SDP 8.0 `qcc -Vgcc_ntox86_64` on a Windows host using `node scripts/pair.mjs build`, and stored with `pair.mjs collect`, which validates the fingerprints, deadline flags and traffic.
+
+| n1 · Sample clock, 5 ms deadline | Send (6ed71a91) | Pulse (c9fb29d0) |
+| --- | ---: | ---: |
+| Jobs | 304 | 304 |
+| Logged misses | **76 (25%)** | **0** |
+| Peak response | 12.52 ms | 2.72 ms |
+| Median at offset 0 / 20 / 40 / 60 ms of each 80 ms cycle | 7.87 / 1.25 / 3.67 / 1.32 ms | 2.12 / 2.01 / 2.10 / 2.09 ms |
+
+- **Misses with send:** all 76 fell at offset 0, the job that coincides with the n2 and n3 releases, and every one of those 76 jobs missed. None of the other 228 jobs did.
+- **With the pulse,** the four-job rhythm disappears and n1 has no misses. n2, n3 and n4 logged no misses in either run.
+- **Quiet-phase cost:** at the quiet offsets, the pulse build's median (about 2.1 ms) is higher than the send build's (about 1.3 ms). The CSV cannot say why. Concurrent execution on the second vCPU and VM scheduling are plausible causes. The pulse removes the long waits, not all overhead.
+- **Data:** `measurements/qemu-x86_64-5ms-send.csv` and `measurements/qemu-x86_64-5ms-pulse.csv`. `npm run build` bundles them into Scope.
+- **Shutdown errors:** the send run printed `MsgSendPulse: Bad file descriptor` and `MsgSend: No such process` to stderr while `run.sh` was stopping the nodes. All four nodes had already logged their full job counts. These come from a node messaging a peer that `run.sh` had already killed, not from a failure during measurement.
+- **Repeat:** a second pair on the same guest gave send 78/306 misses and pulse 0/305. Its CSVs are not stored. The job counts differ slightly because the run window is set by `sleep`.
+- **Caveat:** these are two pairs of runs on an emulated guest. It shows the effect of changing one edge under identical conditions. It is not a hard real-time guarantee, and other hardware may differ in magnitude.
 
 ## See the pattern offline
 

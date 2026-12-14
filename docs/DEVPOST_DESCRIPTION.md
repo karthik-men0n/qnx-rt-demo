@@ -44,7 +44,7 @@ SYNAPSE is a browser-based studio for designing QNX process graphs.
 
 ## Accomplishments that we're proud of
 - **The generated code runs on real QNX 8.0.** It builds with zero warnings on two architectures. The guest run produced 570 job samples across 4 processes, with 0 deadline misses and the expected 8:4:2:1 job ratio.
-- **The model-vs-measurement view earned its place on its first run.** The highest-priority node's measured response reached 13.6 ms against a 1 ms CPU-only model. In Scope, 75 of the 304 clock responses exceed a hypothetical 5 ms threshold. The recorded deadline was 20 ms. Synchronous sends may contribute to the pattern. We built two 5 ms presets to test that hypothesis on the same guest, changing only the first send to a pulse.
+- **The model-vs-measurement view earned its place on its first run.** The highest-priority node's measured response reached 13.6 ms against a 1 ms CPU-only model. In Scope, 75 of the 304 clock responses exceed a hypothetical 5 ms threshold. The recorded deadline was 20 ms. We tested the hypothesis that the sends cause this. We generated two 5 ms builds, identical except for the clock's first edge, and ran them back to back on the same QNX guest. With a blocking `MsgSend`, the clock missed **76 of 304** deadlines, every one at the 80 ms point where its receivers are due too. With a `MsgSendPulse` it missed **0 of 304**, and its peak fell from 12.52 ms to 2.72 ms. One edge changed, and the misses disappeared.
 - **The deadlock check is QNX-specific.** It is built on the send-hierarchy rule, not a generic graph lint.
 
 ## What we learned
