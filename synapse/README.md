@@ -26,7 +26,7 @@ The example-generation script overwrites generated sources in example-qnx. Use a
 
 ## QNX proof run
 
-**Verification status** · The bundled `example-qnx/` project was built with QNX SDP 8.0 `qcc` on a Windows host for `gcc_ntox86_64` and `gcc_ntoaarch64le` with `-Wall -Wextra` and produced zero warnings. The x86-64 binaries ran on a QNX 8.0.0 x86-64 guest (`mkqnximage` image, QEMU 8.2 TCG, 2 vCPU, no KVM) with `sh run.sh`. The run exited 0 with 570 samples, saved in [measurements/qemu-x86_64-results.csv](measurements/qemu-x86_64-results.csv).
+**Verification status** · The bundled `example-qnx/` project was built with QNX SDP 8.0 `qcc` on a Windows host for `gcc_ntox86_64` and `gcc_ntoaarch64le` with `-Wall -Wextra` and produced zero warnings. The x86-64 binaries ran on a QNX 8.0.0 x86-64 guest (`mkqnximage` image, QEMU 8.2 TCG, 2 vCPU, no KVM) with `sh run.sh`. The image's sshd crashed at boot under TCG, so `verify-guest.sh` could not be used. Instead the guest fetched the binaries with `curl` over QEMU user networking, and the commands were typed on the serial console. The run exited 0 with 570 samples, saved in [measurements/qemu-x86_64-results.csv](measurements/qemu-x86_64-results.csv).
 
 | Node | Period / WCET / prio | Jobs | Misses | Mean response | Max response | Model worst | Received |
 |---|---|---|---|---|---|---|---|
@@ -35,7 +35,13 @@ The example-generation script overwrites generated sources in example-qnx. Use a
 | n3 Gust detector | 80 / 6 / 12 | 76 | 0 | 7.7 ms | 13.1 ms | 10 ms | 150 sends |
 | n4 Event log | 160 / 8 / 10 | 38 | 0 | 11.6 ms | 13.2 ms | 18 ms | 74 pulses |
 
-The job counts keep the 8:4:2:1 rate ratio. Every send was received and acknowledged, and so was every pulse (one feedback pulse per n3 job to n1, and one per n3 job to n4). The difference between model and measurement is expected and is what the comparison view is for. n1 is the highest priority, yet its response time steps through roughly 1.5 / 3.9 / 8.1 ms. Its synchronous `MsgSend` to n2 waits while n2 finishes its own job and n2's send to n3. The CPU-only model deliberately omits this send-blocking chain. QEMU TCG timing is not a hard real-time result.
+The job counts keep the 8:4:2:1 rate ratio. What the logs do and do not show about delivery:
+
+- **Sends are confirmed for every logged sender job.** `MsgSend` returns only after the receiver calls `MsgReply`. The runtime exits on any send error, and a sender logs a job only after its sends return. So each of the 304 logged n1 jobs and 152 logged n2 jobs had its send serviced and acknowledged.
+- **Pulse delivery is consistent with the counters but not proven.** `MsgSendPulse` succeeding means only that the pulse was queued. The receiver counters are cumulative and are sampled only when the receiver logs its own job. Pulses that arrive after its last logged job are therefore not counted, and the log does not record which sequence numbers arrived. n1's final count of 76 matches n3's 76 jobs. n4's count of 74 trails them by 2, which is consistent with n3's last two jobs falling after n4's last logged job, but the data cannot rule out a lost pulse. Proving delivery would need per-sequence logging on the receiver.
+- **Receive counters lag sender job counts for the same reason.** For example, n2 shows 302 sends against n1's 304 jobs.
+
+The difference between model and measurement is expected and is what the comparison view is for. n1 is the highest priority, yet its response time steps through roughly 1.5 / 3.9 / 8.1 ms. Its synchronous `MsgSend` to n2 waits while n2 finishes its own job and n2's send to n3. The CPU-only model deliberately omits this send-blocking chain. QEMU TCG timing is not a hard real-time result.
 
 To reproduce in another QNX SDP 8.0 environment:
 

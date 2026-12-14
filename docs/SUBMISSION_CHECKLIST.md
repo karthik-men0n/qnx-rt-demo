@@ -3,29 +3,28 @@
 **Deadline: Dec 15, 2026, 2:00 pm EST.** Rules: <https://qnx.devpost.com/rules>
 
 ## Repository
-- [ ] Public repo on **GitHub, GitLab or Bitbucket**, created during the submission period
-- [ ] Open-source `LICENSE` at the repo root (GitHub shows it in the About box)
-- [ ] All source, assets, build and run instructions to reproduce the project
-- [ ] Proves it **builds for / runs on QNX 8.0** (QNX APIs, qcc build files, image config, run output) — not just named in the README
-- [ ] README states **QNX version**, **target** (hardware or QEMU) and **toolchain**
-- [ ] Ports only: new repo with patches/porting layer + QNX build files; link upstream by URL; **not a fork**
+- [x] Public repo on GitHub: https://github.com/karthik-men0n/qnx-rt-demo
+- [x] Open-source `LICENSE` at the repo root (MIT, detected by GitHub)
+- [x] All source, assets, build and run instructions to reproduce the project (root `README.md`, `synapse/README.md`)
+- [x] Proves it **builds for and runs on QNX 8.0**: QNX APIs in `synapse/src/runtime.h`, a `qcc` Makefile, and measured output in `synapse/measurements/`
+- [x] README states the **QNX version** (SDP 8.0), the **target** (x86-64 QEMU image from `mkqnximage`; aarch64 build only) and the **toolchain** (`qcc`)
+- [ ] README video link filled in
 
 ## Devpost form
-- [ ] Text description of features and functionality ([DEVPOST_DESCRIPTION.md](DEVPOST_DESCRIPTION.md))
-- [ ] Description names the files/functions/output that show the QNX connection
-- [ ] Exactly **one category** selected
-- [ ] Demo video URL (public YouTube, **under 3 minutes**)
-- [ ] Ports only: upstream project URL, pull request URL (if any)
-- [ ] Optional bonus: codelab/tutorial URL for *Best Codelab / Tutorial*
+- [x] Text description drafted: [DEVPOST_DESCRIPTION.md](DEVPOST_DESCRIPTION.md)
+- [x] Description names the files and output that show the QNX connection
+- [ ] Category selected: **Developer Tooling & Host Tools** (only this one)
+- [ ] Demo video URL (public YouTube, **under 3 minutes**), plus the `mm:ss` timestamp in the description
+- [ ] Optional bonus: codelab or tutorial URL for *Best Codelab / Tutorial*
 
 ## Demo video ([DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md))
-- [ ] Shows the project running on its device (QEMU or Pi 5), e.g. `uname -a` showing QNX
+- [ ] Shows the generated code running on QNX: `uname -a` on the guest, then `sh run.sh`
 - [ ] Under 3:00
 - [ ] No third-party trademarks or copyrighted music without permission
 - [ ] Uploaded to YouTube as **Public**
 
 ## Judging criteria to address
-- **Technological implementation** — non-trivial, genuinely uses QNX 8.0
-- **Design** — complete, coherent product, not only a proof of concept
-- **Potential impact** — specific real problem in a QNX market; why real-time matters
-- **Innovation & AI creativity** — non-obvious use of QNX, understanding of the domain
+- **Technological implementation:** generated multi-process QNX code with real message passing, verified on QNX 8.0
+- **Design:** a complete loop of design, analyse, simulate, generate, run and compare
+- **Potential impact:** catches send-hierarchy deadlocks and timing conflicts before they reach a target
+- **Innovation:** a QNX-specific deadlock rule, plus a model-vs-measurement comparison that exposed send blocking on the first run
