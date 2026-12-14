@@ -1,0 +1,5 @@
+node_modules/
+example-qnx/n[0-9]
+example-qnx/n[0-9][0-9]
+example-qnx/*.csv
+example-qnx/results.tmp

@@ -1,0 +1,22 @@
+{
+  "name": "synapse-qnx",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.js",
+    "demo": "node scripts/demo.mjs"
+  },
+  "dependencies": {
+    "@xyflow/react": "12.8.5",
+    "react": "19.1.2",
+    "react-dom": "19.1.2",
+    "jszip": "3.10.1",
+    "lucide-react": "0.468.0",
+    "prismjs": "1.30.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.11"
+  }
+}

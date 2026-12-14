@@ -1,0 +1,94 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "data": {
+        "kind": "Timer",
+        "name": "Sample clock",
+        "period": 20,
+        "wcet": 1,
+        "deadline": 20,
+        "priority": 16
+      },
+      "position": {
+        "x": 42,
+        "y": 48
+      },
+      "type": "task"
+    },
+    {
+      "id": "n2",
+      "data": {
+        "kind": "Sensor",
+        "name": "Wind sensor",
+        "period": 40,
+        "wcet": 3,
+        "deadline": 40,
+        "priority": 14
+      },
+      "position": {
+        "x": 390,
+        "y": 48
+      },
+      "type": "task"
+    },
+    {
+      "id": "n3",
+      "data": {
+        "kind": "Server",
+        "name": "Gust detector",
+        "period": 80,
+        "wcet": 6,
+        "deadline": 80,
+        "priority": 12
+      },
+      "position": {
+        "x": 390,
+        "y": 322
+      },
+      "type": "task"
+    },
+    {
+      "id": "n4",
+      "data": {
+        "kind": "Logger",
+        "name": "Event log",
+        "period": 160,
+        "wcet": 8,
+        "deadline": 160,
+        "priority": 10
+      },
+      "position": {
+        "x": 42,
+        "y": 322
+      },
+      "type": "task"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e12",
+      "source": "n1",
+      "target": "n2",
+      "mode": "send"
+    },
+    {
+      "id": "e23",
+      "source": "n2",
+      "target": "n3",
+      "mode": "send"
+    },
+    {
+      "id": "e31",
+      "source": "n3",
+      "target": "n1",
+      "mode": "pulse"
+    },
+    {
+      "id": "e34",
+      "source": "n3",
+      "target": "n4",
+      "mode": "pulse"
+    }
+  ]
+}

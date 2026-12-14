@@ -1,0 +1,54 @@
+# SYNAPSE · QNX 8.0 workflow studio
+
+A standalone browser editor and source generator for exploring periodic workloads and message passing. Place this directory beside `src/` in [qnx-rt-demo](https://github.com/karthik-men0n/qnx-rt-demo) or use it on its own. It makes no changes to the starter. No web server, credentials or hardware are needed for the editor.
+
+## Try the demonstration
+
+1. Open **dist/Synapse.html** in a desktop browser. The **Example** button restores the wind station if you have changed the graph.
+2. Follow the three highlighted sends. Each participant can block before it services another request. Export is disabled while any synchronous cycle remains.
+3. The sample clock only needs a notification from the gust detector. Choose **Use a pulse instead**. The return path now carries no reply. For a request that needs a result, redesign the protocol instead of using this shortcut.
+4. Open **Schedule**. In the CPU-only model the example releases 15 jobs in 160 ms at 25% utilisation. Four worst modelled response times are 1, 4, 10 and 18 ms. Set the event log deadline to 12 ms to see a simulated miss, then restore 160 ms.
+5. Open **Code**, review the generated files and choose **Export QNX**. The bundled `example-qnx/` directory is the same corrected example. Every node has a C entry point. Common QNX calls live in `runtime.h`.
+6. Build and run in a guest using the instructions below. Import the resulting **results.csv** in **Schedule**. Inspect the number of received messages and pulses and compare measured responses with the CPU model. No measurements are included in the product.
+
+Drag nodes to move them. Connect two handles to add a send. Click a connection to change its mode or remove it. The toolbar saves and loads workflow JSON. The browser also attempts to remember the last valid graph locally. Use the JSON export for reliable storage.
+
+## Host build and tests
+
+Node 22+ and npm. From this directory run
+
+    npm ci
+    npm run build
+    npm run demo
+    npm test
+
+The example-generation script overwrites generated sources in example-qnx. Use another directory for your own edits.
+
+## QNX proof run
+
+**Verification status** · Host tests and browser export checked. No QNX build or guest execution was possible in the authoring workspace. Test the following in a QNX SDP 8.0 environment before presenting target results.
+
+Use a disposable x86-64 QNX 8.0 guest, preferably one vCPU. The guest needs SSH and file transfer, a writable executable /tmp, a shell, and permission for the requested priorities and local names. Use the existing rt-demo image helper if configured. On Linux or WSL, run these commands from synapse/ in Bash, replacing the address with the guest's actual address.
+
+    source ~/qnx800/qnxsdp-env.sh
+    export TARGET_IP=192.0.2.1
+    bash scripts/verify-guest.sh example-qnx
+
+For a new export, unpack the ZIP into a fresh directory and pass its path instead. Use only files you trust. Set TARGET_PORT and TARGET_USER if needed. The defaults are 22 and root. The script invokes qcc through make, transfers the binaries, runs the benchmark in a new target directory, retrieves results.csv and checks for activity. The target directory is preserved for inspection. The SSH connection uses your normal host verification settings.
+
+For manual or offline deployment, see **example-qnx/README.md**. The browser accepts data only for a matching timing and connection configuration. Its short fingerprint catches accidental mismatches and does not authenticate the data.
+
+## Interpretation and limits
+
+- Nodes represent periodic benchmark processes. Their names and icons describe roles. No physical sensors or weather algorithms are implemented. On each tick the process spends its configured synthetic CPU budget and then publishes tokens. Incoming messages receive an acknowledgement. Incoming pulses are counted without a reply.
+- Blocking send cycles are potential deadlocks in this single-worker design. The editor conservatively rejects them. Acyclic graphs can still suffer from overload, delayed replies or server failure. A lower base server priority is a review point because QNX normally inherits message priority.
+- The single-core preemptive model uses integer milliseconds, fixed priorities and FIFO ordering for equal priority. It runs for one hyperperiod capped at 10 seconds or declines workloads above 8,000 releases. The model omits IPC waits, interrupts, timer resolution, logging and OS overhead. Timing estimates do not prove schedulability.
+- The rate-monotonic sufficient bound requires independent periodic jobs, deadline equal to period and shorter periods assigned higher priorities. A workload above the bound may still meet all deadlines. The editor reports synchronous IPC separately. CPU use above 100% is unsustainable on one core.
+- The launcher uses a shared monotonic start and writes per-node CSV logs. Each measured response includes any time waiting for a reply. Timer backlog, VM scheduling, differing sample windows and instrumentation can affect results. The benchmark intentionally has no production recovery mechanisms. Use only an isolated test guest. Inspect partial runs before trusting results.
+- Inputs support 1–24 nodes and integer values of 1–10,000 ms with priorities 1–63. Actual permitted priorities depend on the guest policy. Keep the demonstration workload modest.
+
+## References
+
+[QNX send hierarchy](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.getting_started/topic/s1_msg_sendhierarchy.html) · [Message priority inheritance](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.sys_arch/topic/ipc_Priority_inheritance_messages.html) · [QNX named server example](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/n/name_attach.html) · [Liu and Layland, 1973](https://doi.org/10.1145/321738.321743)
+
+The host editor and generator use the starter's MIT licence. Dependency licences are collected in THIRD_PARTY.txt.
