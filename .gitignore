@@ -1,0 +1,12 @@
+build/
+*.o
+*.map
+*.sym
+*.ifs
+output/
+.vscode/
+.DS_Store
+Thumbs.db
+# QNX license / SDP files must never be committed
+qnx800/
+*.qlic
