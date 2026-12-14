@@ -21,10 +21,17 @@ if (-not $env:QNX_HOST) {
 
 $variant = if ($Arch -eq "aarch64") { "gcc_ntoaarch64le" } else { "gcc_ntox86_64" }
 $root = Split-Path -Parent $PSScriptRoot
-$out = Join-Path $root "build\$Arch"
-New-Item -ItemType Directory -Force $out | Out-Null
-$srcs = Get-ChildItem (Join-Path $root "src") -Filter *.c | ForEach-Object { $_.FullName }
+$out = "build/$Arch"
 
-& qcc "-V$variant" -Wall -Wextra -O2 -std=gnu11 -o (Join-Path $out "rt-demo") @srcs
-if ($LASTEXITCODE -ne 0) { throw "qcc failed ($LASTEXITCODE)" }
-Write-Host "Built $out\rt-demo for $Arch (QNX_TARGET=$env:QNX_TARGET)"
+# Use relative paths: the QNX linker rejects absolute Windows paths containing
+# spaces or parentheses (e.g. "D:\New folder (12)").
+Push-Location $root
+try {
+    New-Item -ItemType Directory -Force $out | Out-Null
+    $srcs = @(Get-ChildItem "src" -Filter *.c | ForEach-Object { "src/$($_.Name)" })
+    & qcc "-V$variant" -Wall -Wextra -O2 -std=gnu11 -o "$out/rt-demo" @srcs
+    if ($LASTEXITCODE -ne 0) { throw "qcc failed ($LASTEXITCODE)" }
+} finally {
+    Pop-Location
+}
+Write-Host "Built $root\$out\rt-demo for $Arch (QNX_TARGET=$env:QNX_TARGET)"
