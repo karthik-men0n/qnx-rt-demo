@@ -136,7 +136,7 @@ function Plot({ series, model, threshold, deadline, id }) {
               x2={W}
               y1={(H * i) / 4}
               y2={(H * i) / 4}
-              stroke="#354059"
+              stroke="#1e2942"
             />
           ))}
           {Array.from({ length: Math.ceil(count / 4) }, (_, i) => (
@@ -146,7 +146,7 @@ function Plot({ series, model, threshold, deadline, id }) {
               x2={x(i * 4)}
               y1={0}
               y2={H}
-              stroke="#2a3449"
+              stroke="#172034"
             />
           ))}
           {model != null && (
@@ -316,6 +316,9 @@ function Trace({ g, id, series, kind, repair, choose }) {
                   (preview ? " above " + threshold + " ms" : " misses")
                 : "Unavailable"}
             </b>
+            <span>
+              {model != null ? "Model peak " + pretty(model) : "No completed jobs"}
+            </span>
           </div>
           {series.map((s) => (
             <div key={s.kind}>
@@ -351,9 +354,14 @@ function Trace({ g, id, series, kind, repair, choose }) {
             <Plot {...{ series, model, threshold, id }} deadline={d.deadline} />
             <div className="threshold">
               <div className="heading">
-                <strong>
-                  {preview ? "What if" : "Recorded deadline"} · {threshold} ms
-                </strong>
+                <div className="threshold-title">
+                  <strong>
+                    {preview ? "What if" : "Recorded deadline"} · {threshold} ms
+                  </strong>
+                  <span className={"threshold-badge" + (preview ? " whatif" : "")}>
+                    {preview ? "Retrospective" : "Recorded"}
+                  </span>
+                </div>
                 <button onClick={() => slide(d.deadline)}>
                   Reset to {d.deadline} ms
                 </button>
@@ -418,6 +426,8 @@ function Trace({ g, id, series, kind, repair, choose }) {
           id === "n1" &&
           series.map((s) => {
             const medians = phaseMedians(s.values);
+            const maxMed = medians.length ? Math.max(...medians) : 0;
+            const minMed = medians.length ? Math.min(...medians) : 0;
             return (
               medians.length > 0 && (
                 <div className="phase" key={s.kind}>
@@ -428,7 +438,14 @@ function Trace({ g, id, series, kind, repair, choose }) {
                   </p>
                   <div>
                     {medians.map((ms, i) => (
-                      <span key={i}>
+                      <span
+                        key={i}
+                        className={
+                          maxMed > minMed * 1.5 && ms === maxMed
+                            ? "peak-phase"
+                            : ""
+                        }
+                      >
                         <small>{i * 20} ms</small>
                         <strong>{ms.toFixed(2)}</strong>
                       </span>
@@ -479,61 +496,63 @@ export default function Scope({ g, logs, choose, upload, repair }) {
   });
   return (
     <main className="page scope">
-      <div className="heading">
-        <div>
-          <small>
-            Response scope ·{" "}
-            {kind === "custom" ? "Current workflow" : "Wind station"}
-          </small>
-          <h2>Where does the time go?</h2>
+      <div className="page-inner">
+        <div className="heading">
+          <div>
+            <small>
+              Response scope ·{" "}
+              {kind === "custom" ? "Current workflow" : "Wind station"}
+            </small>
+            <h2>Where does the time go?</h2>
+          </div>
+          <div className="presets">
+            {Object.keys(names).map((k) => (
+              <button key={k} aria-pressed={kind === k} onClick={() => choose(k)}>
+                {names[k]}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="presets">
-          {Object.keys(names).map((k) => (
-            <button key={k} aria-pressed={kind === k} onClick={() => choose(k)}>
-              {names[k]}
-            </button>
-          ))}
+        <div className="scope-bar">
+          <select
+            aria-label="Inspect node"
+            value={id}
+            onChange={(e) => select(e.target.value)}
+          >
+            {g.nodes.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.id} · {n.data.name}
+              </option>
+            ))}
+          </select>
+          <span>
+            Active build <code>{hash}</code>
+          </span>
+          <button onClick={upload}>
+            <Upload />
+            Import{" "}
+            {paired
+              ? (kind === "send" ? "send" : "pulse") + " CSV"
+              : "results.csv"}
+          </button>
         </div>
-      </div>
-      <div className="scope-bar">
-        <select
-          aria-label="Inspect node"
-          value={id}
-          onChange={(e) => select(e.target.value)}
-        >
-          {g.nodes.map((n) => (
-            <option key={n.id} value={n.id}>
-              {n.id} · {n.data.name}
-            </option>
-          ))}
-        </select>
-        <span>
-          Active build <code>{hash}</code>
-        </span>
-        <button onClick={upload}>
-          <Upload />
-          Import{" "}
-          {paired
-            ? (kind === "send" ? "send" : "pulse") + " CSV"
-            : "results.csv"}
-        </button>
-      </div>
-      {paired && (
-        <p className="status-pair">
-          {["send", "pulse"].map((k) => (
-            <span key={k}>
-              {names[k]} · {logs[builds[k]] ? "Loaded" : "Awaiting CSV"}
-            </span>
-          ))}{" "}
-          Select a build above to export it or import its recording.
+        {paired && (
+          <p className="status-pair">
+            {["send", "pulse"].map((k) => (
+              <span key={k}>
+                {names[k]} · {logs[builds[k]] ? "Loaded" : "Awaiting CSV"}
+              </span>
+            ))}{" "}
+            Select a build above to export it or import its recording.
+          </p>
+        )}
+        <Trace {...{ g, id, series, kind, repair, choose }} key={hash + id} />
+        <p>
+          CPU model peak uses completed jobs in the simulated window. QEMU timings
+          are illustrative. Reload to restore bundled recordings. Keep your own
+          CSV files.
         </p>
-      )}
-      <Trace {...{ g, id, series, kind, repair, choose }} key={hash + id} />
-      <p>
-        CPU model peak uses completed jobs in the simulated window. QEMU timings
-        are illustrative. Reload to restore bundled recordings. Keep your own
-        CSV files.
-      </p>
+      </div>
     </main>
   );
 }

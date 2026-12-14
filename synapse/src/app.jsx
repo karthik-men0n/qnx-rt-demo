@@ -41,6 +41,8 @@ import {
   Info,
   FileJson,
   Box,
+  Copy,
+  Check,
 } from "lucide-react";
 import JSZip from "jszip";
 import Prism from "prismjs";
@@ -78,21 +80,24 @@ function Task({ id, data: d }) {
       {Object.values(Position).map((p) => (
         <Handle key={p} position={p} id={p} type="source" />
       ))}
-      <div className="top">
-        <span className="glyph">
-          <Icon size={18} />
-        </span>
-        <div>
-          <small>
-            {d.kind} · {id}
-          </small>
-          <b>{d.name}</b>
+      <div className="task-body">
+        <div className="top">
+          <span className="glyph">
+            <Icon size={18} />
+          </span>
+          <div>
+            <div className="task-meta">
+              <small>{d.kind}</small>
+              <span className="node-id">{id}</span>
+            </div>
+            <b title={d.name}>{d.name}</b>
+          </div>
         </div>
       </div>
       <div className="facts">
         <span>{d.period} ms</span>
         <span>{d.wcet} ms CPU</span>
-        <span>P{d.priority}</span>
+        <span className="prio">P{d.priority}</span>
       </div>
     </div>
   );
@@ -119,12 +124,16 @@ function Inspector({ g, a, selected, update, drop, fix, mode, path, repair }) {
               <TriangleAlert />
               Possible deadlock
             </strong>
-            <p>
-              {[
-                ...a.loop.map((e) => label(e.source)),
-                label(culprit.target),
-              ].join(" → ")}
-            </p>
+            <div className="cycle-chips">
+              {[...a.loop.map((e) => label(e.source)), label(culprit.target)].map(
+                (name, i) => (
+                  <React.Fragment key={i}>
+                    {i > 0 && <ArrowRight />}
+                    <span>{name}</span>
+                  </React.Fragment>
+                ),
+              )}
+            </div>
             <p>
               Each sender could wait for the next. Change{" "}
               {label(culprit.source)} → {label(culprit.target)} only if no reply
@@ -150,10 +159,11 @@ function Inspector({ g, a, selected, update, drop, fix, mode, path, repair }) {
           <div
             style={{
               width: pct(Math.min(a.u, 1)),
-              background: a.u > 1 ? "#ca4328" : undefined,
+              background:
+                a.u > 1 ? "#ca4328" : a.u > a.bound ? "#d98a16" : undefined,
             }}
           />
-          <i style={{ left: pct(a.bound) }} />
+          <i style={{ left: pct(a.bound) }} title={"RM bound " + pct(a.bound)} />
         </div>
         <p className="gray">
           RM bound {pct(a.bound)} · {a.verdict}
@@ -232,19 +242,29 @@ function Inspector({ g, a, selected, update, drop, fix, mode, path, repair }) {
           </div>
         ) : edge ? (
           <>
-            <p>
-              {label(edge.source)} → {label(edge.target)}
-            </p>
-            <label>
-              Channel behaviour
-              <select
-                value={edge.mode}
-                onChange={(e) => mode(edge.id, e.target.value)}
-              >
-                <option value="send">MsgSend · wait for reply</option>
-                <option value="pulse">Pulse · no reply</option>
-              </select>
-            </label>
+            <div className="edge-pair">
+              <span>{label(edge.source)}</span>
+              <ArrowRight />
+              <span>{label(edge.target)}</span>
+            </div>
+            <span className="field-label">Channel behaviour</span>
+            <div className="mode-switch" role="group" aria-label="Channel behaviour">
+              {[
+                ["send", "MsgSend", "Wait for reply"],
+                ["pulse", "Pulse", "No reply"],
+              ].map(([val, title, sub]) => (
+                <button
+                  key={val}
+                  type="button"
+                  aria-pressed={edge.mode === val}
+                  className={edge.mode === val ? "active" : ""}
+                  onClick={() => mode(edge.id, val)}
+                >
+                  <strong>{title}</strong>
+                  <small>{sub}</small>
+                </button>
+              ))}
+            </div>
           </>
         ) : (
           <p>Click a node or a connection to edit it.</p>
@@ -264,128 +284,189 @@ function Schedule({ g, measurement, upload }) {
       </div>
     );
   const misses = sim.jobs.filter((j) => j.miss).length;
+  const activeKinds = kinds.filter((k) =>
+    g.nodes.some((n) => n.data.kind === k),
+  );
   return (
     <main className="page">
-      <div className="heading">
-        <div>
-          <small>HOST SIMULATION · SINGLE CORE</small>
-          <h2>Fixed-priority schedule</h2>
-        </div>
-        <button onClick={upload}>
-          <Upload />
-          Import results.csv
-        </button>
-      </div>
-      <p>
-        Periodic releases begin together. This CPU-only baseline excludes IPC
-        waits, priority inheritance, timers and logging overhead. Timing is
-        estimated, even when a send cycle blocks export.
-      </p>
-      <div className="stats">
-        {[
-          [sim.truncated ? "Capped window" : "Hyperperiod", sim.end + " ms"],
-          ["Jobs released", sim.jobs.length],
-          ["Missed in model", misses],
-          ["Open jobs", sim.jobs.filter((j) => !j.finish).length],
-        ].map(([k, v]) => (
-          <div key={k}>
-            <small>{k}</small>
-            <b>{v}</b>
+      <div className="page-inner">
+        <div className="heading">
+          <div>
+            <small>HOST SIMULATION · SINGLE CORE</small>
+            <h2>Fixed-priority schedule</h2>
           </div>
-        ))}
-      </div>
-      <div className="chart">
-        <div className="lane">
-          <b>Time (ms)</b>
-          <div className="ticks">
-            {Array.from({ length: 9 }, (_, i) => (
-              <span key={i}>{+((sim.end * i) / 8).toFixed(2)}</span>
-            ))}
-          </div>
+          <button onClick={upload}>
+            <Upload />
+            Import results.csv
+          </button>
         </div>
-        {g.nodes.map(({ id, data: d }) => (
-          <div className="lane" key={id}>
-            <b>{d.name}</b>
-            <div className="track">
-              {sim.segments
-                .filter((x) => x.j.id === id)
-                .map((z) => (
-                  <i
-                    key={z.from}
-                    title={z.from + "–" + z.to + " ms · due " + z.j.due + " ms"}
-                    style={{
-                      left: (100 * z.from) / sim.end + "%",
-                      width: (100 * (z.to - z.from)) / sim.end + "%",
-                      background: z.j.miss ? "#da402d" : colors[d.kind],
-                    }}
-                  />
-                ))}
+        <p>
+          Periodic releases begin together. This CPU-only baseline excludes IPC
+          waits, priority inheritance, timers and logging overhead. Timing is
+          estimated, even when a send cycle blocks export.
+        </p>
+        <div className="stats">
+          {[
+            [sim.truncated ? "Capped window" : "Hyperperiod", sim.end + " ms", false],
+            ["Jobs released", sim.jobs.length, false],
+            ["Missed in model", misses, misses > 0],
+            ["Open jobs", sim.jobs.filter((j) => !j.finish).length, false],
+          ].map(([k, v, warn]) => (
+            <div key={k} className={warn ? "stat-warn" : ""}>
+              <small>{k}</small>
+              <b>{v}</b>
+            </div>
+          ))}
+        </div>
+        <div className="chart">
+          <div className="chart-head">
+            <b>Execution timeline</b>
+            <div className="chart-legend">
+              {activeKinds.map((k) => (
+                <span key={k}>
+                  <i style={{ background: colors[k] }} />
+                  {k}
+                </span>
+              ))}
+              <span>
+                <i style={{ background: "#da402d" }} />
+                Missed deadline
+              </span>
             </div>
           </div>
-        ))}
-        <p>
-          Coloured bars show CPU execution. Red marks jobs that missed a
-          deadline. Hover over a bar for its interval.
-        </p>
-      </div>
-      <h3>Model vs. QNX guest</h3>
-      <p>
-        {rows
-          ? "Imported run · " +
-            measurement.hash +
-            " · Peaks are per sample window."
-          : "No target measurements yet. Export the workflow, build it with qcc and run the generated launcher in QNX."}
-      </p>
-      <div className="table">
-        <table>
-          <thead>
-            <tr>
-              {[
-                "Node",
-                "Model peak",
-                "Target peak",
-                "Target misses",
-                "Sends received",
-                "Pulses received",
-              ].map((l) => (
-                <th key={l}>{l}</th>
+          <div className="lane">
+            <b>Time (ms)</b>
+            <div className="ticks">
+              {Array.from({ length: 9 }, (_, i) => (
+                <span
+                  key={i}
+                  style={{
+                    left: (100 * i) / 8 + "%",
+                    transform:
+                      i === 0
+                        ? "none"
+                        : i === 8
+                          ? "translateX(-100%)"
+                          : "translateX(-50%)",
+                  }}
+                >
+                  {+((sim.end * i) / 8).toFixed(2)}
+                </span>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {g.nodes.map(({ id, data }) => {
-              const times = sim.jobs
-                  .filter((j) => j.finish && j.id === id)
-                  .map((j) => j.finish - j.start),
-                r = rows?.[id];
-              return (
-                <tr key={id}>
-                  <td>{data.name}</td>
-                  <td>{times.length ? Math.max(...times) + " ms" : "—"}</td>
-                  <td>{r ? r.peak.toFixed(3) + " ms" : "—"}</td>
-                  <td>{r ? r.misses + " / " + r.count : "—"}</td>
-                  <td>{r?.sends ?? "—"}</td>
-                  <td>{r?.pulses ?? "—"}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+            </div>
+          </div>
+          {g.nodes.map(({ id, data: d }) => (
+            <div className="lane" key={id}>
+              <b>{d.name}</b>
+              <div className="track">
+                {sim.segments
+                  .filter((x) => x.j.id === id)
+                  .map((z) => (
+                    <i
+                      key={z.from}
+                      title={z.from + "–" + z.to + " ms · due " + z.j.due + " ms"}
+                      style={{
+                        left: (100 * z.from) / sim.end + "%",
+                        width: (100 * (z.to - z.from)) / sim.end + "%",
+                        background: z.j.miss ? "#da402d" : colors[d.kind],
+                      }}
+                    />
+                  ))}
+              </div>
+            </div>
+          ))}
+          <p>
+            Coloured bars show CPU execution. Red marks jobs that missed a
+            deadline. Hover over a bar for its interval.
+          </p>
+        </div>
+        <h3>Model vs. QNX guest</h3>
+        <p>
+          {rows
+            ? "Imported run · " +
+              measurement.hash +
+              " · Peaks are per sample window."
+            : "No target measurements yet. Export the workflow, build it with qcc and run the generated launcher in QNX."}
+        </p>
+        <div className="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Node</th>
+                <th className="num">Model peak</th>
+                <th className="num">Target peak</th>
+                <th className="num">Target misses</th>
+                <th className="num">Sends received</th>
+                <th className="num">Pulses received</th>
+              </tr>
+            </thead>
+            <tbody>
+              {g.nodes.map(({ id, data }) => {
+                const times = sim.jobs
+                    .filter((j) => j.finish && j.id === id)
+                    .map((j) => j.finish - j.start),
+                  r = rows?.[id];
+                return (
+                  <tr key={id}>
+                    <td>
+                      <span className="node-cell">
+                        <i
+                          className="kind-dot"
+                          style={{ background: colors[data.kind] }}
+                        />
+                        {data.name}
+                      </span>
+                    </td>
+                    <td className="num">
+                      {times.length ? Math.max(...times) + " ms" : "—"}
+                    </td>
+                    <td className="num">
+                      {r ? r.peak.toFixed(3) + " ms" : "—"}
+                    </td>
+                    <td className="num">
+                      {r ? (
+                        <span
+                          className={
+                            "miss-pill " + (r.misses > 0 ? "warn" : "ok")
+                          }
+                        >
+                          {r.misses} / {r.count}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="num">{r?.sends ?? "—"}</td>
+                    <td className="num">{r?.pulses ?? "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
     </main>
   );
 }
 function Code({ files, back }) {
   const [active, set] = state("runtime.h");
+  const [copied, setCopied] = state(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1600);
+    return () => clearTimeout(t);
+  }, [copied]);
   if (!files)
     return (
       <div className="page">
-        <h2>Export paused</h2>
-        <p>
-          Resolve the synchronous send cycle or invalid fields in the canvas
-          first.
-        </p>
-        <button onClick={back}>Back to canvas</button>
+        <div className="page-inner">
+          <h2>Export paused</h2>
+          <p>
+            Resolve the synchronous send cycle or invalid fields in the canvas
+            first.
+          </p>
+          <button onClick={back}>Back to canvas</button>
+        </div>
       </div>
     );
   const name = files[active] ? active : "runtime.h",
@@ -394,15 +475,22 @@ function Code({ files, back }) {
       : name.endsWith(".json")
         ? "json"
         : "plain";
+  const keys = Object.keys(files);
   return (
     <div className="code">
       <nav>
-        <small>QNX 8.0 PROJECT</small>
-        {Object.keys(files).map((k) => (
+        <div className="code-nav-head">
+          <small>QNX 8.0 PROJECT</small>
+          <span>{keys.length}</span>
+        </div>
+        {keys.map((k) => (
           <button
             className={k === name ? "active" : ""}
             key={k}
-            onClick={() => set(k)}
+            onClick={() => {
+              set(k);
+              setCopied(false);
+            }}
           >
             <FileCode2 />
             {k}
@@ -412,7 +500,19 @@ function Code({ files, back }) {
       <div className="source">
         <div className="heading">
           <b>{name}</b>
-          <span>Generated · build with qcc to verify</span>
+          <div className="source-actions">
+            <span>Generated · build with qcc to verify</span>
+            <button
+              className="copy-btn"
+              onClick={() => {
+                navigator.clipboard?.writeText(files[name]);
+                setCopied(true);
+              }}
+            >
+              {copied ? <Check /> : <Copy />}
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
         </div>
         <pre
           dangerouslySetInnerHTML={{
@@ -674,10 +774,11 @@ function Studio() {
     <div className="studio">
       <header>
         <div className="brand">
-          <span>
-            <Workflow size={23} />
+          <span className="brand-mark">
+            <Workflow size={17} />
           </span>
           Synapse
+          <span className="brand-tag">QNX 8.0</span>
         </div>
         <div className="tabs">
           {[
@@ -697,10 +798,16 @@ function Studio() {
             >
               <Icon />
               {t}
+              {t === "Canvas" && a.loop.length > 0 && (
+                <i className="tab-dot" title="Blocking send cycle detected" />
+              )}
             </button>
           ))}
         </div>
-        <button className="primary" onClick={exportZip}>
+        <button
+          className={"primary" + (files ? "" : " paused")}
+          onClick={exportZip}
+        >
           <Download />
           Export QNX
         </button>
@@ -712,6 +819,13 @@ function Studio() {
         </b>
         <span className="count">
           {g.nodes.length} nodes · {g.edges.length} channels
+        </span>
+        <span className="build-pill" title="Workflow fingerprint">
+          {hash}
+        </span>
+        <span className={"status-pill " + (a.loop.length ? "warn" : "ok")}>
+          <i className={"dot " + (a.loop.length ? "warn" : "ok")} />
+          {a.loop.length ? "Send cycle" : "Acyclic"}
         </span>
         <div className="flex" />
         <input
@@ -747,6 +861,7 @@ function Studio() {
         <button
           className="icon"
           title="Import workflow JSON"
+          aria-label="Import workflow JSON"
           onClick={() => picker.current.click()}
         >
           <Upload />
@@ -754,12 +869,14 @@ function Studio() {
         <button
           className="icon"
           title="Save workflow JSON"
+          aria-label="Save workflow JSON"
           onClick={() =>
             download(JSON.stringify(clean(g), null, 2), "workflow.json")
           }
         >
           <FileJson />
         </button>
+        <span className="sep" aria-hidden="true" />
         <button
           title="Reset to example"
           onClick={() => {
@@ -777,6 +894,7 @@ function Studio() {
         {tab === "Canvas" && (
           <>
             <button
+              className={"play-btn" + (playing ? " playing" : "")}
               onClick={() => {
                 play(!playing);
                 show(false);
@@ -862,7 +980,11 @@ function Studio() {
               <Controls showInteractive={false} />
             </ReactFlow>
             <div className="hint">
-              <Info />
+              {playing ? (
+                <i className={"dot " + (frame?.blocked ? "warn" : "live")} />
+              ) : (
+                <Info />
+              )}
               {playing
                 ? frame?.blocked
                   ? "Simulated · Possible deadlock · Send cycle frozen"
@@ -908,6 +1030,7 @@ function Studio() {
           QNX SDP 8.0 · x86_64
         </span>
         <span>
+          <i className={"dot " + (files ? "ok" : "warn")} />
           {playing ? "Simulated · Illustrative IPC" : "Host model"} ·{" "}
           {files ? "Source ready" : "Export blocked"}
         </span>
