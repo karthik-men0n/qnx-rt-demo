@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="SYNAPSE">
+  <rect width="512" height="512" rx="104" fill="#121210"/>
+  <path d="M356 132H206a62 62 0 0 0 0 124" fill="none" stroke="#fffdf9" stroke-width="36"/>
+  <path d="M306 256a62 62 0 0 1 0 124H156" fill="none" stroke="#fffdf9" stroke-width="36"/>
+  <rect x="330" y="94" width="76" height="76" rx="12" fill="#fffdf9"/>
+  <rect x="106" y="342" width="76" height="76" rx="12" fill="#fffdf9"/>
+  <circle cx="256" cy="256" r="27" fill="#f2d14e"/>
+</svg>

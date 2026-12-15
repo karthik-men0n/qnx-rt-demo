@@ -1,7 +1,7 @@
 # SYNAPSE — a visual development studio for QNX 8.0
 
 > Entry for the [QNX Global Hackathon](https://qnx.devpost.com/) · **Category:** Developer Tooling & Host Tools
-> **Demo video (<3 min, public YouTube):** _TODO: add link after upload_
+> **Demo video (<3 min, public YouTube):** [youtu.be/G2jw2tgRezc](https://youtu.be/G2jw2tgRezc) · 2:20, [QNX run starts at 1:07](https://youtu.be/G2jw2tgRezc?t=67)
 
 **Design visually. Detect problems. Generate native QNX code.**
 

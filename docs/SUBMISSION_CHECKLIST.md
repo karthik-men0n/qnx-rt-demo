@@ -14,16 +14,16 @@
 - [x] Text description drafted: [DEVPOST_DESCRIPTION.md](DEVPOST_DESCRIPTION.md)
 - [x] Description names the files and output that show the QNX connection
 - [ ] Category selected: **Developer Tooling & Host Tools** (only this one)
-- [ ] Demo video URL (public YouTube, **under 3 minutes**), plus the `mm:ss` timestamp in the description
+- [x] Demo video URL (public YouTube, **under 3 minutes**), plus the `mm:ss` timestamp in the description: https://youtu.be/G2jw2tgRezc, QNX run at 1:07
 - [ ] Optional bonus: codelab or tutorial URL for *Best Codelab / Tutorial*
 
 ## Demo video ([DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md))
-- [ ] Shows the generated code running on QNX: `uname -a` on the guest, then `sh run.sh`
+- [x] Shows the generated code running on QNX: `uname -a` on the guest, then `sh run.sh`
 - [x] Paired 5 ms runs recorded on the guest: send 76/304 misses, pulse 0/304 (`synapse/measurements/`)
 - [ ] Label the 20 ms reference slider as hypothetical, and keep "QEMU software emulation" visible on the measured 5 ms results
-- [ ] Under 3:00
+- [x] Under 3:00 (2:20)
 - [ ] No third-party trademarks or copyrighted music without permission
-- [ ] Uploaded to YouTube as **Public**
+- [x] Uploaded to YouTube as **Public**
 
 ## Judging criteria to address
 - **Technological implementation:** generated multi-process QNX code with real message passing, verified on QNX 8.0
