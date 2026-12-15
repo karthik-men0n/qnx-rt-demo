@@ -106,3 +106,12 @@ test("run.sh avoids pdksh built-in aliases as function names", () => {
   for (const [, name] of sh.matchAll(/^\s*([A-Za-z_][\w]*)\s*\(\)\s*\{/gm))
     assert.ok(!aliases.includes(name), `function ${name}() collides with a pdksh alias`);
 });
+test("report.sh embeds a parseable workflow summary and only posts when configured", () => {
+  const sh = generate(example(true), runtime)["report.sh"];
+  const meta = JSON.parse(sh.match(/-v meta='([^']*)'/)[1]);
+  assert.deepEqual(meta.nodes.map((n) => n.id), ["n1", "n2", "n3", "n4"]);
+  assert.ok(meta.edges.some((e) => e.mode === "pulse"));
+  assert.match(sh, /SYNAPSE_WEBHOOK:\?/);
+  assert.match(sh, /SYNAPSE_CACERT:\+--cacert/);
+  assert.doesNotMatch(sh, /--insecure|\s-k\s/);
+});

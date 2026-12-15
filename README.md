@@ -24,6 +24,7 @@ SYNAPSE is a browser-based studio for designing QNX process graphs. You draw the
 | Scheduling simulator | Fixed-priority preemptive simulation over one hyperperiod, shown as a Gantt timeline with simulated deadline misses. |
 | QNX code generator | One C process per node plus a shared `runtime.h`, a `Makefile` for `qcc` and a `run.sh` launcher. Exported as a ZIP. |
 | Model vs. measurement | Imports the `results.csv` from a QNX run, checks it against the workflow's fingerprint, and compares measured and modelled response times. |
+| Target → cloud reporting | The QNX target posts its own run summary with the generated `report.sh` (`curl`, verified TLS) to an **n8n** workflow. n8n keeps the run history and hands deadline-miss runs to a **Trigger.dev** task that diagnoses the cause off the real-time target. See [synapse/integrations](synapse/integrations/README.md). |
 
 Open [`synapse/dist/Synapse.html`](synapse/dist/Synapse.html) in a desktop browser. No server, account or hardware is needed for the editor. See [synapse/README.md](synapse/README.md) for the walkthrough and the model's limits.
 
@@ -75,7 +76,7 @@ The bundled example in [`synapse/example-qnx/`](synapse/example-qnx/) is what th
 ```bash
 cd synapse
 npm ci
-npm test          # 16 host tests: cycle detection, analysis, simulator, generator
+npm test          # 17 host tests: cycle detection, analysis, simulator, generator
 npm run build     # rebuilds dist/Synapse.html
 npm run demo      # regenerates example-qnx/ from the demo workflow
 ```
@@ -118,6 +119,7 @@ synapse/dist/           single-file built studio (Synapse.html)
 synapse/example-qnx/    generated QNX project for the demo workflow
 synapse/measurements/   results from the QNX 8.0 guest run
 synapse/test/           host tests
+synapse/integrations/   n8n workflow source and Trigger.dev task for target → cloud run reports
 src/main.c, Makefile    rt-demo jitter benchmark
 scripts/                rt-demo build, QEMU image and deploy helpers
 docs/                   Devpost submission material

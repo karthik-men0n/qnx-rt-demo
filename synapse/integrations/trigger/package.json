@@ -1,0 +1,17 @@
+{
+  "name": "synapse-trigger",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "trigger dev",
+    "deploy": "trigger deploy",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@trigger.dev/sdk": "4.9.7"
+  },
+  "devDependencies": {
+    "trigger.dev": "4.9.7"
+  }
+}

@@ -17,6 +17,10 @@ Open **Scope → Reference · 20 ms** and move the slider to 5 ms. Of the 304 cl
 
 Drag nodes to move them. Connect two handles to add a send. Click a connection to change its mode or remove it. The toolbar saves and loads workflow JSON. The browser also attempts to remember the last valid graph locally. Use the JSON export for reliable storage.
 
+## Target → cloud reporting
+
+Each export includes `report.sh`. On the QNX target it posts the run summary as JSON to a webhook, using verified TLS. [integrations/](integrations/README.md) has the n8n workflow, which keeps run history and escalates deadline misses, and the Trigger.dev task, which diagnoses misses off the target. The whole chain was verified from the QNX 8.0 guest.
+
 ## Host build and tests
 
 Node 22+ and npm. From this directory run

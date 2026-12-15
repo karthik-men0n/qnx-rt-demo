@@ -138,6 +138,51 @@ done
 mv results.tmp results.csv
 cat results.csv
 `;
+  // Optional: the QNX target posts its own run summary to a webhook (n8n, Trigger.dev bridge…).
+  const safe = (s) => String(s).replace(/[^\w .:+-]/g, "");
+  const meta = JSON.stringify({
+    nodes: g.nodes.map((n) => ({
+      id: n.id,
+      kind: safe(n.data.kind),
+      name: safe(n.data.name),
+      period_ms: n.data.period,
+      wcet_ms: n.data.wcet,
+      deadline_ms: n.data.deadline,
+      priority: n.data.priority,
+    })),
+    edges: g.edges.map((e) => ({ source: e.source, target: e.target, mode: e.mode })),
+  });
+  files["report.sh"] = `#!/bin/sh
+# Send this run's summary from the QNX target to a webhook as JSON.
+# Usage: SYNAPSE_WEBHOOK=https://host/path [SYNAPSE_CACERT=ca.pem] sh report.sh [results.csv]
+set -eu
+cd "$(dirname "$0")"
+csv=\${1:-results.csv}
+: "\${SYNAPSE_WEBHOOK:?Set SYNAPSE_WEBHOOK to the receiving URL}"
+test -s "$csv" || { echo "Missing $csv. Run sh run.sh first." >&2; exit 1; }
+awk -F, -v os="$(uname -a)" -v expected="${hash}" -v meta='${meta}' '
+NR == 1 { sub(/^# synapse /, ""); build = $0; next }
+NR == 2 { next }
+{
+  n = $1
+  if (!(n in jobs)) { order[++k] = n; resp[n] = "" }
+  jobs[n]++; miss[n] += $5; sum[n] += $4
+  if ($4 > peak[n]) peak[n] = $4
+  resp[n] = resp[n] (resp[n] == "" ? "" : ",") $4
+  sends[n] = $6; pulses[n] = $7
+}
+END {
+  gsub(/["\\\\]/, "", os)
+  printf "{\\"source\\":\\"synapse-qnx\\",\\"build\\":\\"%s\\",\\"expected_build\\":\\"%s\\",\\"os\\":\\"%s\\",\\"workflow\\":%s,\\"nodes\\":[", build, expected, os, meta
+  for (i = 1; i <= k; i++) {
+    n = order[i]
+    printf "%s{\\"id\\":\\"%s\\",\\"jobs\\":%d,\\"misses\\":%d,\\"peak_us\\":%d,\\"mean_us\\":%d,\\"received_sends\\":%d,\\"received_pulses\\":%d,\\"response_us\\":[%s]}", (i > 1 ? "," : ""), n, jobs[n], miss[n], peak[n], sum[n] / jobs[n], sends[n], pulses[n], resp[n]
+  }
+  print "]}"
+}' "$csv" > report.json
+curl -sS -f -m 30 -H 'Content-Type: application/json' \${SYNAPSE_CACERT:+--cacert "$SYNAPSE_CACERT"} --data-binary @report.json "$SYNAPSE_WEBHOOK"
+echo
+`;
   files["workflow.json"] = JSON.stringify(g, null, 2);
   files["README.md"] = `# SYNAPSE · QNX 8.0 benchmark ${hash}
 
