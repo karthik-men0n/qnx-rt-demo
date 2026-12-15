@@ -6,3 +6,4 @@ Makefile text eol=lf
 # Generated QNX project must match exporter output byte-for-byte (LF)
 synapse/example-qnx/** text eol=lf
 synapse/src/runtime.h text eol=lf
+synapse/measurements/** text eol=lf
