@@ -111,7 +111,7 @@ function Inspector({ g, a, selected, update, drop, fix, mode, path, repair }) {
           <Activity />
           A · Analysis
           <span className={"badge " + (culprit ? "warn" : "good")}>
-            {culprit ? "Review" : "Acyclic"}
+            {culprit ? "Review" : "No send cycle"}
           </span>
         </div>
         {culprit ? (
@@ -830,7 +830,7 @@ function Studio() {
         </span>
         <span className={"status-pill " + (a.loop.length ? "warn" : "ok")}>
           <i className={"dot " + (a.loop.length ? "warn" : "ok")} />
-          {a.loop.length ? "Send cycle" : "Acyclic"}
+          {a.loop.length ? "Send cycle" : "No send cycle"}
         </span>
         <div className="flex" />
         <input
